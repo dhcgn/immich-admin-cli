@@ -192,7 +192,7 @@ func searchMetadata(ctx context.Context, cmd *cli.Command) error {
 		// (pre-3.2 servers) as fallback; either reports false when done.
 		if !fetchAll || !pager.Next(assets) {
 			if !jsonMode && !idsOnly {
-				fmt.Fprintf(cmd.Root().Writer, "--- %d asset(s) found (page %d) ---\n", totalPrinted, pager.Pages())
+				_, _ = fmt.Fprintf(cmd.Root().Writer, "--- %d asset(s) found (page %d) ---\n", totalPrinted, pager.Pages())
 			}
 			break
 		}

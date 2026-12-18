@@ -182,7 +182,7 @@ func fileSHA1Base64(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	h := sha1.New()
 	if _, err := io.Copy(h, f); err != nil {

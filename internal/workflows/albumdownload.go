@@ -469,19 +469,19 @@ func SaveManifest(targetDir string, m Manifest) error {
 	_, writeErr := tmp.Write(data)
 	closeErr := tmp.Close()
 	if writeErr != nil || closeErr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		if writeErr != nil {
 			return fmt.Errorf("writing manifest %q: %w", path, writeErr)
 		}
 		return fmt.Errorf("writing manifest %q: %w", path, closeErr)
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("writing manifest %q: %w", path, err)
 	}
 	// Best-effort migration: drop the legacy file once the new one lands.
 	if path != filepath.Join(targetDir, legacyManifestFileName) {
-		os.Remove(filepath.Join(targetDir, legacyManifestFileName))
+		_ = os.Remove(filepath.Join(targetDir, legacyManifestFileName))
 	}
 	return nil
 }
@@ -555,7 +555,7 @@ func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetRe
 			return nil, "", -1, fmt.Errorf("downloading original: %w", err)
 		}
 		if resp.StatusCode != http.StatusOK {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 			return nil, "", -1, fmt.Errorf("server returned %s (expected 200): %s", resp.Status, strings.TrimSpace(string(body)))
 		}
@@ -576,7 +576,7 @@ func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetRe
 			return nil, "", -1, fmt.Errorf("downloading %s: %w", size, err)
 		}
 		if resp.StatusCode != http.StatusOK {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 			return nil, "", -1, fmt.Errorf("server returned %s (expected 200): %s", resp.Status, strings.TrimSpace(string(body)))
 		}
@@ -665,7 +665,7 @@ func downloadAssetFile(ctx context.Context, c *client.Client, a immichapi.AssetR
 	if err != nil {
 		return "", err
 	}
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 
 	var src io.Reader = body
 	if prog != nil {
@@ -693,7 +693,7 @@ func downloadAssetFile(ctx context.Context, c *client.Client, a immichapi.AssetR
 	case resizeImage:
 		finalPath := destBasePath + ".jpg"
 		resizeErr := RunImageMagickResize(ctx, rawPath, finalPath, resize)
-		os.Remove(rawPath) // always clean up the temporary raw download
+		_ = os.Remove(rawPath) // always clean up the temporary raw download
 		if resizeErr != nil {
 			return "", fmt.Errorf("resizing with ImageMagick: %w", resizeErr)
 		}
@@ -702,7 +702,7 @@ func downloadAssetFile(ctx context.Context, c *client.Client, a immichapi.AssetR
 	case transcodeVideo:
 		finalPath := destBasePath + ".mp4"
 		resizeErr := RunFFmpegResize(ctx, rawPath, finalPath, resizeVideo)
-		os.Remove(rawPath) // always clean up the temporary raw download
+		_ = os.Remove(rawPath) // always clean up the temporary raw download
 		if resizeErr != nil {
 			return "", fmt.Errorf("resizing with ffmpeg: %w", resizeErr)
 		}
@@ -718,9 +718,12 @@ func writeAssetFile(path string, r io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("creating file %q: %w", path, err)
 	}
-	defer f.Close()
 	if _, err := io.Copy(f, r); err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing file %q: %w", path, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing file %q: %w", path, err)
 	}
 	return nil
 }

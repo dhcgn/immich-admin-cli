@@ -345,9 +345,13 @@ func TestPrintDownloadSizePlan(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 			printDownloadSizePlan(tc.opts)
-			w.Close()
+			if err := w.Close(); err != nil {
+				t.Fatalf("closing pipe writer: %v", err)
+			}
 			os.Stdout = oldStdout
-			buf.ReadFrom(r)
+			if _, err := buf.ReadFrom(r); err != nil {
+				t.Fatalf("reading captured output: %v", err)
+			}
 			out := buf.String()
 
 			for _, want := range tc.want {
@@ -377,9 +381,13 @@ func TestPrintDownloadAlbumSyncPlan(t *testing.T) {
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 	printDownloadAlbumSyncPlan(album, plan)
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatalf("closing pipe writer: %v", err)
+	}
 	os.Stdout = oldStdout
-	buf.ReadFrom(r)
+	if _, err := buf.ReadFrom(r); err != nil {
+		t.Fatalf("reading captured output: %v", err)
+	}
 	out := buf.String()
 
 	for _, want := range []string{"1 to add", "1 to update", "1 to remove", "new.jpg", "changed.jpg", "gone.jpg"} {

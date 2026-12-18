@@ -6,9 +6,6 @@ import (
 	"github.com/dhcgn/immich-admin-cli/internal/immichapi"
 )
 
-//go:fix inline
-func strptr(s string) *string { return new(s) }
-
 func TestSearchPagerLegacy(t *testing.T) {
 	var p SearchPager
 	body := &immichapi.MetadataSearchDto{}

@@ -318,7 +318,7 @@ func selectAlbumsInteractively(in io.Reader, out io.Writer, albums []immichapi.A
 			continue
 		}
 
-		fmt.Fprintf(out, "Share %q (%d asset(s)) with %s as %s? [y/N]: ", a.AlbumName, a.AssetCount, workflows.UserDisplayName(user), role)
+		_, _ = fmt.Fprintf(out, "Share %q (%d asset(s)) with %s as %s? [y/N]: ", a.AlbumName, a.AssetCount, workflows.UserDisplayName(user), role)
 		if !scanner.Scan() {
 			break
 		}
@@ -458,7 +458,7 @@ func readReplacePairLines(path string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("opening replace-file: %w", err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		r = f
 	}
 
@@ -678,16 +678,16 @@ func validateMergeAlbumFlags(fromStr, intoStr string) (openapi_types.UUID, opena
 // LocalDateTime and, for day-precision albums, the date it would be fixed
 // to.
 func printAlbumDateCheck(w io.Writer, check workflows.AlbumDateCheck, server string, offsetDays int) {
-	fmt.Fprintf(w, "%s (%s)  pattern=%s  range=%s..%s (\u00b1%d day(s))\n",
+	_, _ = fmt.Fprintf(w, "%s (%s)  pattern=%s  range=%s..%s (\u00b1%d day(s))\n",
 		check.Album.AlbumName, check.Album.Id, check.Pattern.Kind,
 		check.Pattern.From.Format("2006-01-02"), check.Pattern.To.Format("2006-01-02"), offsetDays)
-	fmt.Fprintf(w, "%s/albums/%s\n", server, check.Album.Id)
+	_, _ = fmt.Fprintf(w, "%s/albums/%s\n", server, check.Album.Id)
 	for _, a := range check.Mismatches {
 		if check.Pattern.Kind == workflows.PatternDay {
 			fixed, _ := workflows.ComputeFixedDateTime(a, check.Pattern)
-			fmt.Fprintf(w, "  %s  %s  local=%s  -> %s\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"), fixed.Format("2006-01-02 15:04:05"))
+			_, _ = fmt.Fprintf(w, "  %s  %s  local=%s  -> %s\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"), fixed.Format("2006-01-02 15:04:05"))
 		} else {
-			fmt.Fprintf(w, "  %s  %s  local=%s  (report only, no automatic fix)\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"))
+			_, _ = fmt.Fprintf(w, "  %s  %s  local=%s  (report only, no automatic fix)\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"))
 		}
 	}
 }
@@ -723,7 +723,7 @@ func reviewAndFixAlbumDatesInteractively(
 			continue
 		}
 
-		fmt.Fprintf(out, "Fix %d asset(s) in %q? [y/N]: ", len(check.Mismatches), check.Album.AlbumName)
+		_, _ = fmt.Fprintf(out, "Fix %d asset(s) in %q? [y/N]: ", len(check.Mismatches), check.Album.AlbumName)
 		if !scanner.Scan() {
 			break
 		}
@@ -733,14 +733,14 @@ func reviewAndFixAlbumDatesInteractively(
 		}
 
 		if err := fix(ctx, []workflows.AlbumDateCheck{check}, opts); err != nil {
-			fmt.Fprintf(out, "Error: %s: %v\n", check.Album.AlbumName, err)
+			_, _ = fmt.Fprintf(out, "Error: %s: %v\n", check.Album.AlbumName, err)
 			failed++
 			continue
 		}
 		fixed += len(check.Mismatches)
 	}
 
-	fmt.Fprintf(out, "--- %d asset(s) fixed ---\n", fixed)
+	_, _ = fmt.Fprintf(out, "--- %d asset(s) fixed ---\n", fixed)
 	if failed > 0 {
 		return fmt.Errorf("%d album(s) failed to fix", failed)
 	}
@@ -1223,7 +1223,7 @@ func clientWorkflowRepairAssets(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("creating temp dir: %w", err)
 	}
-	defer os.RemoveAll(tempDir)
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	opts := workflows.RepairAssetsOptions{
 		Mode:         mode,

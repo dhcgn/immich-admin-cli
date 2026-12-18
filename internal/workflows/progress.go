@@ -86,13 +86,13 @@ func (p *ByteProgress) print(final bool) {
 	line := FormatByteProgressLine(p.Pos, p.N, p.Label, p.Done, p.Total, time.Since(p.Start))
 	if p.tty {
 		// Live in-place single line (TTY only; ANSI clear is fine here).
-		fmt.Fprintf(p.Out, "\r%s\x1b[K", line)
+		_, _ = fmt.Fprintf(p.Out, "\r%s\x1b[K", line)
 		if final {
-			fmt.Fprintln(p.Out)
+			_, _ = fmt.Fprintln(p.Out)
 		}
 		return
 	}
-	fmt.Fprintln(p.Out, line)
+	_, _ = fmt.Fprintln(p.Out, line)
 }
 
 // FormatByteProgressLine renders one progress line. Pure for testing.

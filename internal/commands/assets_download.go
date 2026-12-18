@@ -90,7 +90,7 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 	if err != nil {
 		return fmt.Errorf("downloading asset: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -112,7 +112,6 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 	if err != nil {
 		return fmt.Errorf("creating output file %q: %w", destPath, err)
 	}
-	defer f.Close()
 
 	var src io.Reader = resp.Body
 	if prog != nil {
@@ -123,7 +122,11 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 		prog.Finish()
 	}
 	if err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing output file %q: %w", destPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing output file %q: %w", destPath, err)
 	}
 
 	fmt.Printf("Saved %s (%s)\n", destPath, formatBytesInt64(written))
@@ -237,7 +240,7 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 	if err != nil {
 		return fmt.Errorf("downloading thumbnail: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -264,7 +267,6 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 	if err != nil {
 		return fmt.Errorf("creating output file %q: %w", destPath, err)
 	}
-	defer f.Close()
 
 	var src io.Reader = resp.Body
 	if prog != nil {
@@ -275,7 +277,11 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 		prog.Finish()
 	}
 	if err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing output file %q: %w", destPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing output file %q: %w", destPath, err)
 	}
 
 	fmt.Printf("Saved %s (%s)\n", destPath, formatBytesInt64(written))

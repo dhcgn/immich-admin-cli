@@ -69,7 +69,7 @@ func UploadAssetFile(ctx context.Context, c *client.Client, path string, opts Up
 	if err != nil {
 		return openapi_types.UUID{}, fmt.Errorf("opening %q: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fi, err := f.Stat()
 	if err != nil {
@@ -122,7 +122,7 @@ func UploadAssetFile(ctx context.Context, c *client.Client, path string, opts Up
 			} else if cerr != nil {
 				pw.CloseWithError(fmt.Errorf("building upload body: %w", cerr))
 			} else {
-				pw.Close()
+				_ = pw.Close()
 			}
 			writeErr <- werr
 		}()
@@ -154,7 +154,7 @@ func UploadAssetFile(ctx context.Context, c *client.Client, path string, opts Up
 				werr = fmt.Errorf("opening sidecar %q: %w", opts.SidecarPath, err)
 				return
 			}
-			defer sf.Close()
+			defer func() { _ = sf.Close() }()
 			spart, err := mw.CreateFormFile("sidecarData", filepath.Base(opts.SidecarPath))
 			if err != nil {
 				werr = fmt.Errorf("building upload body: %w", err)

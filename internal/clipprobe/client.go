@@ -73,7 +73,7 @@ func (c *Client) FindSimilar(ctx context.Context, filePath string, opts Options)
 	if err != nil {
 		return nil, nil, fmt.Errorf("opening file: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	q := url.Values{}
 	q.Set("limit", strconv.Itoa(opts.Limit))
@@ -113,7 +113,7 @@ func (c *Client) FindSimilar(ctx context.Context, filePath string, opts Options)
 	if err != nil {
 		return nil, nil, fmt.Errorf("calling POST /v1/similar: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading response: %w", err)

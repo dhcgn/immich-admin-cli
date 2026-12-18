@@ -131,7 +131,7 @@ func clientWorkflowFindSimilar(ctx context.Context, cmd *cli.Command) error {
 // exactly like a required-flag violation.
 func incorrectUsage(cmd *cli.Command, format string, args ...any) error {
 	err := fmt.Errorf(format, args...)
-	fmt.Fprintf(cmd.Root().ErrWriter, "Incorrect Usage: %s\n\n", err.Error())
+	_, _ = fmt.Fprintf(cmd.Root().ErrWriter, "Incorrect Usage: %s\n\n", err.Error())
 	_ = cli.ShowSubcommandHelp(cmd)
 	return err
 }

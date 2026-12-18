@@ -97,10 +97,10 @@ func matchTrimmedAlbumName(albums []immichapi.AlbumResponseDto, query string) []
 // the prompt I/O, which tests drive with buffers.
 func offerWhitespaceAlbum(stdin io.Reader, stdout io.Writer, query string, candidate immichapi.AlbumResponseDto, autoYes bool, origErr error) (immichapi.AlbumResponseDto, error) {
 	if autoYes {
-		fmt.Fprintf(stdout, "No album named %q found; using %q (--yes).\n", query, candidate.AlbumName)
+		_, _ = fmt.Fprintf(stdout, "No album named %q found; using %q (--yes).\n", query, candidate.AlbumName)
 		return candidate, nil
 	}
-	fmt.Fprintf(stdout, "No album named %q found, but found %q (%s). Use it? [y/N]: ",
+	_, _ = fmt.Fprintf(stdout, "No album named %q found, but found %q (%s). Use it? [y/N]: ",
 		query, candidate.AlbumName, whitespaceNote(candidate.AlbumName))
 	if !confirm(stdin) {
 		return immichapi.AlbumResponseDto{}, origErr
@@ -190,7 +190,7 @@ func readIDLines(path string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("opening ids file: %w", err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		r = f
 	}
 
