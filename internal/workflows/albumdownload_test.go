@@ -171,7 +171,7 @@ func TestManifestSaveLoadRoundTrip(t *testing.T) {
 	m := Manifest{
 		AlbumID:   "album-1",
 		AlbumName: "Vacation",
-		Size:      immichapi.AssetMediaSizeThumbnail,
+		Size:      DownloadSizeThumbnail,
 		Assets: map[string]ManifestAsset{
 			"asset-1": {FileName: "a.webp", Checksum: "c1", Type: "IMAGE"},
 		},
@@ -348,23 +348,23 @@ func TestShouldResize(t *testing.T) {
 	tests := []struct {
 		name      string
 		resize    ResizeOptions
-		size      immichapi.AssetMediaSize
+		size      DownloadSize
 		assetType immichapi.AssetTypeEnum
 		want      bool
 	}{
-		{name: "disabled, original, image", resize: disabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.IMAGE, want: false},
-		{name: "enabled, original, image", resize: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.IMAGE, want: true},
-		{name: "enabled, original, video: never resize the real video file", resize: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.VIDEO, want: false},
-		{name: "enabled, original, audio", resize: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.AUDIO, want: false},
-		{name: "enabled, original, other", resize: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.OTHER, want: false},
-		{name: "enabled, thumbnail, video: thumbnail is always a static image", resize: enabled, size: immichapi.AssetMediaSizeThumbnail, assetType: immichapi.VIDEO, want: true},
-		{name: "enabled, thumbnail, image", resize: enabled, size: immichapi.AssetMediaSizeThumbnail, assetType: immichapi.IMAGE, want: true},
-		{name: "disabled, thumbnail, image", resize: disabled, size: immichapi.AssetMediaSizeThumbnail, assetType: immichapi.IMAGE, want: false},
-		{name: "enabled, preview, video: preview is always a static image", resize: enabled, size: immichapi.AssetMediaSizePreview, assetType: immichapi.VIDEO, want: true},
-		{name: "enabled, preview, image", resize: enabled, size: immichapi.AssetMediaSizePreview, assetType: immichapi.IMAGE, want: true},
-		{name: "disabled, preview, image", resize: disabled, size: immichapi.AssetMediaSizePreview, assetType: immichapi.IMAGE, want: false},
-		{name: "enabled, fullsize, video: fullsize is always a static image", resize: enabled, size: immichapi.AssetMediaSizeFullsize, assetType: immichapi.VIDEO, want: true},
-		{name: "enabled, fullsize, image", resize: enabled, size: immichapi.AssetMediaSizeFullsize, assetType: immichapi.IMAGE, want: true},
+		{name: "disabled, original, image", resize: disabled, size: DownloadSizeOriginal, assetType: immichapi.IMAGE, want: false},
+		{name: "enabled, original, image", resize: enabled, size: DownloadSizeOriginal, assetType: immichapi.IMAGE, want: true},
+		{name: "enabled, original, video: never resize the real video file", resize: enabled, size: DownloadSizeOriginal, assetType: immichapi.VIDEO, want: false},
+		{name: "enabled, original, audio", resize: enabled, size: DownloadSizeOriginal, assetType: immichapi.AUDIO, want: false},
+		{name: "enabled, original, other", resize: enabled, size: DownloadSizeOriginal, assetType: immichapi.OTHER, want: false},
+		{name: "enabled, thumbnail, video: thumbnail is always a static image", resize: enabled, size: DownloadSizeThumbnail, assetType: immichapi.VIDEO, want: true},
+		{name: "enabled, thumbnail, image", resize: enabled, size: DownloadSizeThumbnail, assetType: immichapi.IMAGE, want: true},
+		{name: "disabled, thumbnail, image", resize: disabled, size: DownloadSizeThumbnail, assetType: immichapi.IMAGE, want: false},
+		{name: "enabled, preview, video: preview is always a static image", resize: enabled, size: DownloadSizePreview, assetType: immichapi.VIDEO, want: true},
+		{name: "enabled, preview, image", resize: enabled, size: DownloadSizePreview, assetType: immichapi.IMAGE, want: true},
+		{name: "disabled, preview, image", resize: disabled, size: DownloadSizePreview, assetType: immichapi.IMAGE, want: false},
+		{name: "enabled, fullsize, video: fullsize is always a static image", resize: enabled, size: DownloadSizeFullsize, assetType: immichapi.VIDEO, want: true},
+		{name: "enabled, fullsize, image", resize: enabled, size: DownloadSizeFullsize, assetType: immichapi.IMAGE, want: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -414,16 +414,16 @@ func TestShouldResizeVideo(t *testing.T) {
 	tests := []struct {
 		name        string
 		resizeVideo ResizeVideoOptions
-		size        immichapi.AssetMediaSize
+		size        DownloadSize
 		assetType   immichapi.AssetTypeEnum
 		want        bool
 	}{
-		{name: "disabled, original, video", resizeVideo: disabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.VIDEO, want: false},
-		{name: "enabled, original, video", resizeVideo: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.VIDEO, want: true},
-		{name: "enabled, original, image: never transcode a real image as video", resizeVideo: enabled, size: immichapi.AssetMediaSizeOriginal, assetType: immichapi.IMAGE, want: false},
-		{name: "enabled, thumbnail, video: thumbnail is never a video stream", resizeVideo: enabled, size: immichapi.AssetMediaSizeThumbnail, assetType: immichapi.VIDEO, want: false},
-		{name: "enabled, preview, video: preview is never a video stream", resizeVideo: enabled, size: immichapi.AssetMediaSizePreview, assetType: immichapi.VIDEO, want: false},
-		{name: "enabled, fullsize, video: fullsize is never a video stream", resizeVideo: enabled, size: immichapi.AssetMediaSizeFullsize, assetType: immichapi.VIDEO, want: false},
+		{name: "disabled, original, video", resizeVideo: disabled, size: DownloadSizeOriginal, assetType: immichapi.VIDEO, want: false},
+		{name: "enabled, original, video", resizeVideo: enabled, size: DownloadSizeOriginal, assetType: immichapi.VIDEO, want: true},
+		{name: "enabled, original, image: never transcode a real image as video", resizeVideo: enabled, size: DownloadSizeOriginal, assetType: immichapi.IMAGE, want: false},
+		{name: "enabled, thumbnail, video: thumbnail is never a video stream", resizeVideo: enabled, size: DownloadSizeThumbnail, assetType: immichapi.VIDEO, want: false},
+		{name: "enabled, preview, video: preview is never a video stream", resizeVideo: enabled, size: DownloadSizePreview, assetType: immichapi.VIDEO, want: false},
+		{name: "enabled, fullsize, video: fullsize is never a video stream", resizeVideo: enabled, size: DownloadSizeFullsize, assetType: immichapi.VIDEO, want: false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -440,17 +440,17 @@ func TestEffectiveSize(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		size        immichapi.AssetMediaSize
+		size        DownloadSize
 		resizeVideo ResizeVideoOptions
 		assetType   immichapi.AssetTypeEnum
-		want        immichapi.AssetMediaSize
+		want        DownloadSize
 	}{
-		{name: "resizeVideo disabled, video: keeps configured size", size: immichapi.AssetMediaSizePreview, resizeVideo: disabled, assetType: immichapi.VIDEO, want: immichapi.AssetMediaSizePreview},
-		{name: "resizeVideo enabled, video: always original regardless of configured size", size: immichapi.AssetMediaSizePreview, resizeVideo: enabled, assetType: immichapi.VIDEO, want: immichapi.AssetMediaSizeOriginal},
-		{name: "resizeVideo enabled, thumbnail configured, video: still forced to original", size: immichapi.AssetMediaSizeThumbnail, resizeVideo: enabled, assetType: immichapi.VIDEO, want: immichapi.AssetMediaSizeOriginal},
-		{name: "resizeVideo enabled, image: unaffected, keeps configured size", size: immichapi.AssetMediaSizePreview, resizeVideo: enabled, assetType: immichapi.IMAGE, want: immichapi.AssetMediaSizePreview},
-		{name: "resizeVideo enabled, audio: unaffected, keeps configured size", size: immichapi.AssetMediaSizePreview, resizeVideo: enabled, assetType: immichapi.AUDIO, want: immichapi.AssetMediaSizePreview},
-		{name: "resizeVideo enabled, video, already original: stays original", size: immichapi.AssetMediaSizeOriginal, resizeVideo: enabled, assetType: immichapi.VIDEO, want: immichapi.AssetMediaSizeOriginal},
+		{name: "resizeVideo disabled, video: keeps configured size", size: DownloadSizePreview, resizeVideo: disabled, assetType: immichapi.VIDEO, want: DownloadSizePreview},
+		{name: "resizeVideo enabled, video: always original regardless of configured size", size: DownloadSizePreview, resizeVideo: enabled, assetType: immichapi.VIDEO, want: DownloadSizeOriginal},
+		{name: "resizeVideo enabled, thumbnail configured, video: still forced to original", size: DownloadSizeThumbnail, resizeVideo: enabled, assetType: immichapi.VIDEO, want: DownloadSizeOriginal},
+		{name: "resizeVideo enabled, image: unaffected, keeps configured size", size: DownloadSizePreview, resizeVideo: enabled, assetType: immichapi.IMAGE, want: DownloadSizePreview},
+		{name: "resizeVideo enabled, audio: unaffected, keeps configured size", size: DownloadSizePreview, resizeVideo: enabled, assetType: immichapi.AUDIO, want: DownloadSizePreview},
+		{name: "resizeVideo enabled, video, already original: stays original", size: DownloadSizeOriginal, resizeVideo: enabled, assetType: immichapi.VIDEO, want: DownloadSizeOriginal},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -483,19 +483,19 @@ func TestPlanAlbumSyncRefusesMismatchedManifest(t *testing.T) {
 		},
 		{
 			name:     "different size",
-			manifest: Manifest{AlbumID: album.Id.String(), Size: immichapi.AssetMediaSizeThumbnail},
+			manifest: Manifest{AlbumID: album.Id.String(), Size: DownloadSizeThumbnail},
 		},
 		{
 			name:     "different resize setting",
-			manifest: Manifest{AlbumID: album.Id.String(), Size: immichapi.AssetMediaSizeOriginal, Resize: true},
+			manifest: Manifest{AlbumID: album.Id.String(), Size: DownloadSizeOriginal, Resize: true},
 		},
 		{
 			name:     "different resize-video-preset setting",
-			manifest: Manifest{AlbumID: album.Id.String(), Size: immichapi.AssetMediaSizeOriginal, ResizeVideoPreset: ResizeVideoPreset1080pWebFriendly},
+			manifest: Manifest{AlbumID: album.Id.String(), Size: DownloadSizeOriginal, ResizeVideoPreset: ResizeVideoPreset1080pWebFriendly},
 		},
 		{
 			name:     "different timestamp-prefix setting",
-			manifest: Manifest{AlbumID: album.Id.String(), Size: immichapi.AssetMediaSizeOriginal, TimestampPrefix: true},
+			manifest: Manifest{AlbumID: album.Id.String(), Size: DownloadSizeOriginal, TimestampPrefix: true},
 		},
 	}
 
@@ -508,7 +508,7 @@ func TestPlanAlbumSyncRefusesMismatchedManifest(t *testing.T) {
 
 			// These mismatches are all detected before any network call, so
 			// a nil client is safe here.
-			_, _, _, err := PlanAlbumSync(context.Background(), nil, album, dir, DownloadAlbumOptions{Size: immichapi.AssetMediaSizeOriginal})
+			_, _, _, err := PlanAlbumSync(context.Background(), nil, album, dir, DownloadAlbumOptions{Size: DownloadSizeOriginal})
 			if err == nil {
 				t.Fatalf("PlanAlbumSync() error = nil, want a mismatch error")
 			}

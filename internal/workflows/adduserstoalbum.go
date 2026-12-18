@@ -108,11 +108,20 @@ func ResolveUser(ctx context.Context, c *client.Client, query string) (*immichap
 	default:
 		names := make([]string, 0, len(matches))
 		for _, u := range matches {
-			names = append(names, fmt.Sprintf("%s <%s> (%s)", u.Name, u.Email, u.Id))
+			names = append(names, fmt.Sprintf("%s <%s> (%s)", UserDisplayName(u), u.Email, u.Id))
 		}
 		return nil, fmt.Errorf("query %q is ambiguous, matches %d users: %s; narrow it down (e.g. use the exact email or UUID)",
 			query, len(matches), strings.Join(names, ", "))
 	}
+}
+
+// UserDisplayName returns the user's name, or "" when the server returned a
+// null name (UserResponseDto.Name is nullable since Immich v4).
+func UserDisplayName(u immichapi.UserResponseDto) string {
+	if u.Name == nil {
+		return ""
+	}
+	return *u.Name
 }
 
 // matchUsers returns the users whose Name or Email contains query
@@ -122,7 +131,7 @@ func matchUsers(users []immichapi.UserResponseDto, query string) []immichapi.Use
 	q := strings.ToLower(query)
 	var matched []immichapi.UserResponseDto
 	for _, u := range users {
-		if strings.Contains(strings.ToLower(u.Name), q) || strings.Contains(strings.ToLower(string(u.Email)), q) {
+		if strings.Contains(strings.ToLower(UserDisplayName(u)), q) || strings.Contains(strings.ToLower(string(u.Email)), q) {
 			matched = append(matched, u)
 		}
 	}
@@ -155,16 +164,16 @@ func ShareAlbumsWithUser(ctx context.Context, c *client.Client, albums []immicha
 		func(a immichapi.AlbumResponseDto) error {
 			if role, already := AlbumHasUser(a, user.Id); already {
 				if opts.DryRun {
-					fmt.Printf("[dry-run] %s: %s already has access (role %s), would skip\n", a.AlbumName, user.Name, role)
+					fmt.Printf("[dry-run] %s: %s already has access (role %s), would skip\n", a.AlbumName, UserDisplayName(user), role)
 				} else {
-					fmt.Printf("%s: %s already has access (role %s), skipping\n", a.AlbumName, user.Name, role)
+					fmt.Printf("%s: %s already has access (role %s), skipping\n", a.AlbumName, UserDisplayName(user), role)
 				}
 				return nil
 			}
 
 			steps := []Step{
 				{
-					Name: fmt.Sprintf("Share album %q (%s) with %s <%s> as %s", a.AlbumName, a.Id, user.Name, user.Email, opts.Role),
+					Name: fmt.Sprintf("Share album %q (%s) with %s <%s> as %s", a.AlbumName, a.Id, UserDisplayName(user), user.Email, opts.Role),
 					Run: func(ctx context.Context) error {
 						return addUserToAlbum(ctx, c, a.Id, user.Id, opts.Role)
 					},

@@ -14,6 +14,7 @@ import (
 
 	"github.com/dhcgn/immich-admin-cli/internal/client"
 	"github.com/dhcgn/immich-admin-cli/internal/immichapi"
+	"github.com/dhcgn/immich-admin-cli/internal/workflows"
 )
 
 // Users returns the `users` command group (spec tag: Users).
@@ -79,7 +80,9 @@ func usersList(ctx context.Context, cmd *cli.Command) error {
 	if resp.JSON200 != nil {
 		users = *resp.JSON200
 	}
-	sort.Slice(users, func(i, j int) bool { return users[i].Name < users[j].Name })
+	sort.Slice(users, func(i, j int) bool {
+		return workflows.UserDisplayName(users[i]) < workflows.UserDisplayName(users[j])
+	})
 
 	if cmd.Bool("json") {
 		enc := json.NewEncoder(os.Stdout)
@@ -88,7 +91,7 @@ func usersList(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	for _, u := range users {
-		fmt.Printf("%s  %s  <%s>\n", u.Id, u.Name, u.Email)
+		fmt.Printf("%s  %s  <%s>\n", u.Id, workflows.UserDisplayName(u), u.Email)
 	}
 	fmt.Printf("%d user(s)\n", len(users))
 	return nil
@@ -130,7 +133,7 @@ func usersGet(ctx context.Context, cmd *cli.Command) error {
 	} else {
 		for _, u := range users {
 			fmt.Printf("ID:      %s\n", u.Id)
-			fmt.Printf("Name:    %s\n", u.Name)
+			fmt.Printf("Name:    %s\n", workflows.UserDisplayName(*u))
 			fmt.Printf("Email:   %s\n", u.Email)
 		}
 	}
@@ -162,7 +165,11 @@ func usersMe(ctx context.Context, cmd *cli.Command) error {
 		return enc.Encode(user)
 	}
 
-	fmt.Printf("Name:     %s\n", user.Name)
+	name := ""
+	if user.Name != nil {
+		name = *user.Name
+	}
+	fmt.Printf("Name:     %s\n", name)
 	fmt.Printf("Email:    %s\n", user.Email)
 	fmt.Printf("ID:       %s\n", user.Id)
 	fmt.Printf("Admin:    %t\n", user.IsAdmin)

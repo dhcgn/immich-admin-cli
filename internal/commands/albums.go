@@ -13,6 +13,7 @@ import (
 
 	"github.com/dhcgn/immich-admin-cli/internal/client"
 	"github.com/dhcgn/immich-admin-cli/internal/immichapi"
+	"github.com/dhcgn/immich-admin-cli/internal/workflows"
 )
 
 // Albums returns the `albums` command group (spec tag: Albums).
@@ -213,6 +214,6 @@ func printAlbum(a *immichapi.AlbumResponseDto) {
 	fmt.Printf("Updated: %s\n", a.UpdatedAt.Format("2006-01-02 15:04:05"))
 	fmt.Printf("Members:\n")
 	for _, au := range a.AlbumUsers {
-		fmt.Printf("  %s  %s  <%s>  %s\n", au.User.Id, au.User.Name, au.User.Email, au.Role)
+		fmt.Printf("  %s  %s  <%s>  %s\n", au.User.Id, workflows.UserDisplayName(au.User), au.User.Email, au.Role)
 	}
 }

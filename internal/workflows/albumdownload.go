@@ -43,6 +43,19 @@ const (
 	SourceKindTag   = "tag"
 )
 
+// DownloadSize selects the media variant fetched for one asset. It mirrors
+// the CLI's --size values: "original" downloads the real file via
+// GET /assets/{id}/original, while fullsize, preview, and thumbnail are the
+// AssetMediaSize values accepted by GET /assets/{id}/thumbnail.
+type DownloadSize string
+
+const (
+	DownloadSizeOriginal  DownloadSize = "original"
+	DownloadSizeFullsize  DownloadSize = "fullsize"
+	DownloadSizePreview   DownloadSize = "preview"
+	DownloadSizeThumbnail DownloadSize = "thumbnail"
+)
+
 // Manifest tracks, for one target directory, the album/tag and files
 // SyncAlbum/ApplyAlbumSync downloaded there, so later runs can detect
 // changes (re-download) and removals (delete locally) — and, just as
@@ -54,10 +67,10 @@ type Manifest struct {
 	AlbumName string `json:"albumName,omitempty"`
 	// SourceKind is "album" or "tag". Empty means a legacy album manifest
 	// (written before tag sources existed); see normalizedSource.
-	SourceKind string                   `json:"sourceKind,omitempty"`
-	SourceID   string                   `json:"sourceId,omitempty"`
-	SourceName string                   `json:"sourceName,omitempty"`
-	Size       immichapi.AssetMediaSize `json:"size"`
+	SourceKind string       `json:"sourceKind,omitempty"`
+	SourceID   string       `json:"sourceId,omitempty"`
+	SourceName string       `json:"sourceName,omitempty"`
+	Size       DownloadSize `json:"size"`
 	// Resize, ResizeVideoPreset, and TimestampPrefix record whether this
 	// target directory was built with --resize / --resize-video-preset /
 	// --timestamp-prefix, mirroring the Size guard: all change the local
@@ -116,11 +129,11 @@ type ManifestAsset struct {
 // DownloadAlbumOptions controls both DownloadAlbum (plain) and
 // PlanAlbumSync/ApplyAlbumSync (--sync).
 type DownloadAlbumOptions struct {
-	// Size selects the media variant: immichapi.AssetMediaSizeOriginal,
-	// AssetMediaSizeFullsize, AssetMediaSizePreview, or
-	// AssetMediaSizeThumbnail (the command layer rejects any other
-	// AssetMediaSize value before it reaches this package).
-	Size immichapi.AssetMediaSize
+	// Size selects the media variant: DownloadSizeOriginal,
+	// DownloadSizeFullsize, DownloadSizePreview, or DownloadSizeThumbnail
+	// (the command layer rejects any other value before it reaches this
+	// package).
+	Size DownloadSize
 	// IgnoreVideos drops every AssetTypeEnum VIDEO asset before planning or
 	// downloading anything.
 	IgnoreVideos bool
@@ -531,12 +544,12 @@ func FetchFilteredAlbumAssets(ctx context.Context, c *client.Client, albumID ope
 // fetchAssetStream requests one asset (original, or a thumbnail-endpoint
 // variant, per size) and returns its body stream (caller must close it)
 // plus the file extension to use: the original file's own extension for
-// immichapi.AssetMediaSizeOriginal, or sniffed from the actual response Content-Type for
+// DownloadSizeOriginal, or sniffed from the actual response Content-Type for
 // every other variant (see ExtensionForContentType). Length is the response
 // ContentLength, or -1 when unknown (chunked).
-func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetResponseDto, size immichapi.AssetMediaSize) (io.ReadCloser, string, int64, error) {
+func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetResponseDto, size DownloadSize) (io.ReadCloser, string, int64, error) {
 	switch size {
-	case immichapi.AssetMediaSizeOriginal:
+	case DownloadSizeOriginal:
 		resp, err := c.API.DownloadAsset(ctx, a.Id, nil)
 		if err != nil {
 			return nil, "", -1, fmt.Errorf("downloading original: %w", err)
@@ -552,13 +565,12 @@ func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetRe
 		}
 		return resp.Body, filepath.Ext(a.OriginalFileName), length, nil
 
-	case immichapi.AssetMediaSizeFullsize, immichapi.AssetMediaSizePreview, immichapi.AssetMediaSizeThumbnail:
-		// GET /assets/{id}/thumbnail?size=fullsize|preview|thumbnail. Note
-		// size=original is deliberately never sent here: the OpenAPI spec
-		// deprecates that value on this endpoint ("Use the original
-		// endpoint directly instead"), which is exactly what the
-		// immichapi.AssetMediaSizeOriginal case above does via a separate endpoint.
-		requestedSize := size
+	case DownloadSizeFullsize, DownloadSizePreview, DownloadSizeThumbnail:
+		// GET /assets/{id}/thumbnail?size=fullsize|preview|thumbnail. The
+		// original is never requested here: it is not part of the
+		// AssetMediaSize enum and is fetched from the dedicated original
+		// endpoint instead (see the DownloadSizeOriginal case above).
+		requestedSize := immichapi.AssetMediaSize(size)
 		resp, err := c.API.ViewAsset(ctx, a.Id, &immichapi.ViewAssetParams{Size: &requestedSize})
 		if err != nil {
 			return nil, "", -1, fmt.Errorf("downloading %s: %w", size, err)
@@ -575,7 +587,7 @@ func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetRe
 		return resp.Body, ExtensionForContentType(resp.Header.Get("Content-Type")), length, nil
 
 	default:
-		return nil, "", -1, fmt.Errorf("unsupported download-album size %q (must be %q, %q, %q, or %q)", size, immichapi.AssetMediaSizeOriginal, immichapi.AssetMediaSizeFullsize, immichapi.AssetMediaSizePreview, immichapi.AssetMediaSizeThumbnail)
+		return nil, "", -1, fmt.Errorf("unsupported download-album size %q (must be %q, %q, %q, or %q)", size, DownloadSizeOriginal, DownloadSizeFullsize, DownloadSizePreview, DownloadSizeThumbnail)
 	}
 }
 
@@ -590,11 +602,11 @@ func fetchAssetStream(ctx context.Context, c *client.Client, a immichapi.AssetRe
 // silently produce one JPEG per frame, so original-size resize is
 // restricted to Type == IMAGE. Pure (no network) so this decision is
 // directly unit-testable.
-func shouldResize(resize ResizeOptions, size immichapi.AssetMediaSize, assetType immichapi.AssetTypeEnum) bool {
+func shouldResize(resize ResizeOptions, size DownloadSize, assetType immichapi.AssetTypeEnum) bool {
 	if !resize.Enabled {
 		return false
 	}
-	if size != immichapi.AssetMediaSizeOriginal {
+	if size != DownloadSizeOriginal {
 		return true
 	}
 	return assetType == immichapi.IMAGE
@@ -606,19 +618,19 @@ func shouldResize(resize ResizeOptions, size immichapi.AssetMediaSize, assetType
 // never a video stream, even for a VIDEO asset — so this only ever
 // applies to --size original, and only for Type == VIDEO. Pure (no
 // network) so this decision is directly unit-testable.
-func shouldResizeVideo(resizeVideo ResizeVideoOptions, size immichapi.AssetMediaSize, assetType immichapi.AssetTypeEnum) bool {
+func shouldResizeVideo(resizeVideo ResizeVideoOptions, size DownloadSize, assetType immichapi.AssetTypeEnum) bool {
 	if !resizeVideo.Enabled {
 		return false
 	}
-	if size != immichapi.AssetMediaSizeOriginal {
+	if size != DownloadSizeOriginal {
 		return false
 	}
 	return assetType == immichapi.VIDEO
 }
 
-// effectiveSize resolves the actual AssetMediaSize to request for one
+// effectiveSize resolves the actual DownloadSize to request for one
 // asset, given the run's configured --size and --resize-video-preset
-// option. VIDEO assets are always fetched as immichapi.AssetMediaSizeOriginal when
+// option. VIDEO assets are always fetched as DownloadSizeOriginal when
 // ResizeVideo is enabled, regardless of the configured size: many videos
 // have no usable fullsize/preview/thumbnail rendition at all (or only ever
 // a static placeholder frame), and ffmpeg needs the real video stream to
@@ -627,9 +639,9 @@ func shouldResizeVideo(resizeVideo ResizeVideoOptions, size immichapi.AssetMedia
 // and transcoding in the same command — see printDownloadSizePlan in the
 // commands package for the user-facing summary of this behavior. Pure (no
 // network) so this decision is directly unit-testable.
-func effectiveSize(size immichapi.AssetMediaSize, resizeVideo ResizeVideoOptions, assetType immichapi.AssetTypeEnum) immichapi.AssetMediaSize {
+func effectiveSize(size DownloadSize, resizeVideo ResizeVideoOptions, assetType immichapi.AssetTypeEnum) DownloadSize {
 	if resizeVideo.Enabled && assetType == immichapi.VIDEO {
-		return immichapi.AssetMediaSizeOriginal
+		return DownloadSizeOriginal
 	}
 	return size
 }
@@ -646,7 +658,7 @@ func effectiveSize(size immichapi.AssetMediaSize, resizeVideo ResizeVideoOptions
 // Otherwise (both disabled, or this asset/size doesn't qualify — e.g. a
 // video downloaded as --size original with only --resize set) the file is
 // saved as-is in its natural format.
-func downloadAssetFile(ctx context.Context, c *client.Client, a immichapi.AssetResponseDto, size immichapi.AssetMediaSize, destBasePath string, resize ResizeOptions, resizeVideo ResizeVideoOptions, prog *ByteProgress) (string, error) {
+func downloadAssetFile(ctx context.Context, c *client.Client, a immichapi.AssetResponseDto, size DownloadSize, destBasePath string, resize ResizeOptions, resizeVideo ResizeVideoOptions, prog *ByteProgress) (string, error) {
 	size = effectiveSize(size, resizeVideo, a.Type)
 
 	body, ext, length, err := fetchAssetStream(ctx, c, a, size)

@@ -1,10 +1,10 @@
 ---
 name: immich-admin-cli
 description: Manage an Immich photo server from the command line: manage assets, albums, tags, and users; search by metadata; download originals and thumbnails; upload files; inspect server workflows and their run logs; and run client-side bulk workflows that find and repair corrupt photos, replace assets, re-encode media, and mirror albums locally. Use when working with Immich photo libraries, thumbnails, metadata, bulk tagging, or photo backup automation.
-compatibility: Requires the immich-admin CLI binary and network access to an Immich server v3.2.0 or newer.
+compatibility: Requires the immich-admin CLI binary and network access to an Immich server v4.0.0 or newer.
 ---
 
-The `immich-admin` CLI manages an Immich photo server from the command line. Configure it with `--config FILE` (default `config.prod.yaml`) or the `IMMICH_SERVER` / `IMMICH_API_KEY` env vars; the server must be v3.2.0 or newer.
+The `immich-admin` CLI manages an Immich photo server from the command line. Configure it with `--config FILE` (default `config.prod.yaml`) or the `IMMICH_SERVER` / `IMMICH_API_KEY` env vars; the server must be v4.0.0 or newer.
 
 ## Commands
 
@@ -23,7 +23,7 @@ Args: `[ASSET_ID ...]`
 
 ### assets update
 
-⚠ DEPRECATED upstream: update one or more assets (PUT /assets/{id})
+Update one or more assets (PATCH /assets/{id})
 Args: `[ASSET_ID ...]`
 - `--ids-file` (string): read IDs from `FILE`, one UUID (or Immich asset link) per line ('-' for stdin; '#' or '//' starts a comment)
 - `--date-time-original` (string): set the asset's original date and time
@@ -49,7 +49,7 @@ Download thumbnail/preview images for asset files (GET /assets/{id}/thumbnail)
 Args: `[ASSET_ID ...]`
 - `--ids-file` (string): read IDs from `FILE`, one UUID (or Immich asset link) per line ('-' for stdin; '#' or '//' starts a comment)
 - `--out-dir` (string): directory to save downloaded files into (default: current working directory)
-- `--size` (string): media size: fullsize, preview, or thumbnail (see the AssetMediaSize spec enum; 'original' is not accepted here — the spec deprecates size=original on this endpoint, use 'assets download-original' instead) [default: "preview"]
+- `--size` (string): media size: fullsize, preview, or thumbnail (AssetMediaSize; 'original' is not accepted here — use 'assets download-original' instead) [default: "preview"]
 - `--edited` (bool): return the edited version of the asset if available
 - `--quiet` (bool): disable per-file progress bars on stderr
 
@@ -377,7 +377,7 @@ Download all original files or a smaller variant (preview/thumbnail/fullsize) fr
 - `--album-id` (string): album `ID` to download (mutually exclusive with --album-name)
 - `--album-name` (string): album name to download; must resolve to exactly one album (mutually exclusive with --album-id)
 - `--target-dir` (string): local directory to download into (created if missing) [required]
-- `--size` (string): media variant to download: original, fullsize, preview, or thumbnail (see the AssetMediaSize spec enum) [default: "preview"]
+- `--size` (string): media variant to download: original, fullsize, preview, or thumbnail (original fetches the original file; the others use the thumbnail endpoint) [default: "preview"]
 - `--ignore-videos` (bool): skip video assets
 - `--sync` (bool): keep --target-dir in sync using a manifest: skip unchanged assets, re-download changed ones, and delete local files for assets removed from the album
 - `--timestamp-prefix` (bool): prefix each local file name with the asset's capture date/time ("yyyy-MM-dd_HH_mm_ss", from its metadata)

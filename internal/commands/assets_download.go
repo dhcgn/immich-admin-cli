@@ -132,15 +132,14 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 
 // resolveDownloadThumbnailSize validates the --size flag value for
 // download-thumbnail, a thin direct wrapper over GET /assets/{id}/thumbnail
-// (viewAsset). Only fullsize, preview, and thumbnail are accepted:
-// "original" is deliberately rejected because the OpenAPI spec's
-// x-immich-history for this endpoint's size parameter marks it deprecated
-// ("Use the original endpoint directly instead" — i.e. assets
-// download-original / GET /assets/{id}/original).
+// (viewAsset). Only fullsize, preview, and thumbnail are accepted — the
+// complete AssetMediaSize enum since Immich v4. "original" is rejected
+// because the original is served by the separate GET /assets/{id}/original
+// endpoint (assets download-original).
 func resolveDownloadThumbnailSize(raw string) (immichapi.AssetMediaSize, error) {
 	size := immichapi.AssetMediaSize(raw)
 	if size != immichapi.AssetMediaSizeFullsize && size != immichapi.AssetMediaSizePreview && size != immichapi.AssetMediaSizeThumbnail {
-		return "", fmt.Errorf("invalid --size %q: must be one of fullsize, preview, thumbnail ('original' is not accepted — the OpenAPI spec deprecates size=original on this endpoint; use 'assets download-original' instead)", raw)
+		return "", fmt.Errorf("invalid --size %q: must be one of fullsize, preview, thumbnail ('original' is not an AssetMediaSize value — use 'assets download-original' instead)", raw)
 	}
 	return size, nil
 }
@@ -160,7 +159,7 @@ func assetsDownloadThumbnailCommand() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "size",
-				Usage: "media size: fullsize, preview, or thumbnail (see the AssetMediaSize spec enum; 'original' is not accepted here — the spec deprecates size=original on this endpoint, use 'assets download-original' instead)",
+				Usage: "media size: fullsize, preview, or thumbnail (AssetMediaSize; 'original' is not accepted here — use 'assets download-original' instead)",
 				Value: string(immichapi.AssetMediaSizePreview),
 			},
 			&cli.BoolFlag{

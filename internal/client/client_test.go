@@ -17,10 +17,13 @@ func TestServerTooOld(t *testing.T) {
 	}{
 		{ver(2, 9, 9), true},
 		{ver(3, 1, 9), true},
-		{ver(3, 2, 0), false},
-		{ver(3, 2, 1), false},
-		{ver(3, 3, 0), false},
+		{ver(3, 2, 0), true},
+		{ver(3, 2, 1), true},
+		{ver(3, 3, 0), true},
 		{ver(4, 0, 0), false},
+		{ver(4, 0, 1), false},
+		{ver(4, 1, 0), false},
+		{ver(5, 0, 0), false},
 	}
 	for _, tc := range tests {
 		if got := ServerTooOld(tc.v); got != tc.want {
@@ -28,10 +31,10 @@ func TestServerTooOld(t *testing.T) {
 		}
 	}
 
-	// Prerelease is ignored: 3.2.0-rc.0 satisfies the 3.2.0 floor.
+	// Prerelease is ignored: 4.0.0-rc.0 satisfies the 4.0.0 floor.
 	pre := 0
-	if ServerTooOld(immichapi.ServerVersionResponseDto{Major: 3, Minor: 2, Patch: 0, Prerelease: &pre}) {
-		t.Error("ServerTooOld(3.2.0-rc.0) = true, want false (prerelease ignored)")
+	if ServerTooOld(immichapi.ServerVersionResponseDto{Major: 4, Minor: 0, Patch: 0, Prerelease: &pre}) {
+		t.Error("ServerTooOld(4.0.0-rc.0) = true, want false (prerelease ignored)")
 	}
 }
 
@@ -44,7 +47,7 @@ func TestFormatServerVersion(t *testing.T) {
 	if got != "3.2.0-rc.0" {
 		t.Errorf("FormatServerVersion(3.2.0-rc.0) = %q, want %q", got, "3.2.0-rc.0")
 	}
-	if MinServerVersionString() != "3.2.0" {
-		t.Errorf("MinServerVersionString() = %q, want %q", MinServerVersionString(), "3.2.0")
+	if MinServerVersionString() != "4.0.0" {
+		t.Errorf("MinServerVersionString() = %q, want %q", MinServerVersionString(), "4.0.0")
 	}
 }
