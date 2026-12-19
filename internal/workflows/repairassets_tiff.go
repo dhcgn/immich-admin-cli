@@ -71,7 +71,7 @@ func analyzeTIFF(path string) (TIFFAnalysis, error) {
 	if err != nil {
 		return TIFFAnalysis{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	header := make([]byte, 8)
 	if _, err := io.ReadFull(f, header); err != nil {
@@ -165,14 +165,14 @@ func (tiffZeroCountStrategy) Repair(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 
 	out, err := os.Create(dst)
 	if err != nil {
 		return err
 	}
 	if _, err := io.Copy(out, in); err != nil {
-		out.Close()
+		_ = out.Close()
 		return fmt.Errorf("copying %q to %q: %w", src, dst, err)
 	}
 	if err := out.Close(); err != nil {
@@ -185,7 +185,9 @@ func (tiffZeroCountStrategy) Repair(src, dst string) error {
 		return err
 	}
 	_, err = io.ReadFull(hf, header)
-	hf.Close()
+	if closeErr := hf.Close(); err == nil {
+		err = closeErr
+	}
 	if err != nil {
 		return fmt.Errorf("reading header of %q: %w", dst, err)
 	}
@@ -200,7 +202,7 @@ func (tiffZeroCountStrategy) Repair(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	one := make([]byte, 4)
 	order.PutUint32(one, 1)

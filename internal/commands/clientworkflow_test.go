@@ -30,7 +30,7 @@ func albumNames(albums []immichapi.AlbumResponseDto) []string {
 }
 
 func TestSelectAlbumsInteractively(t *testing.T) {
-	user := immichapi.UserResponseDto{Id: openapi_types.UUID(uuid.New()), Name: "Julia", Email: "julia@example.com"}
+	user := immichapi.UserResponseDto{Id: openapi_types.UUID(uuid.New()), Name: new("Julia"), Email: "julia@example.com"}
 
 	alreadyShared := testAlbum("Already Shared")
 	alreadyShared.AlbumUsers = []immichapi.AlbumUserResponseDto{
@@ -95,7 +95,7 @@ func TestSelectAlbumsInteractively(t *testing.T) {
 }
 
 func TestSelectAlbumsInteractivelyNoAlbums(t *testing.T) {
-	user := immichapi.UserResponseDto{Id: openapi_types.UUID(uuid.New()), Name: "Julia"}
+	user := immichapi.UserResponseDto{Id: openapi_types.UUID(uuid.New()), Name: new("Julia")}
 	var out bytes.Buffer
 
 	got := selectAlbumsInteractively(strings.NewReader(""), &out, nil, user, immichapi.AlbumUserRoleViewer)
@@ -236,13 +236,13 @@ func TestValidateAlbumIDNameFlags(t *testing.T) {
 func TestResolveDownloadAlbumSize(t *testing.T) {
 	tests := []struct {
 		raw     string
-		want    immichapi.AssetMediaSize
+		want    workflows.DownloadSize
 		wantErr bool
 	}{
-		{raw: "original", want: immichapi.AssetMediaSizeOriginal},
-		{raw: "thumbnail", want: immichapi.AssetMediaSizeThumbnail},
-		{raw: "preview", want: immichapi.AssetMediaSizePreview},
-		{raw: "fullsize", want: immichapi.AssetMediaSizeFullsize},
+		{raw: "original", want: workflows.DownloadSizeOriginal},
+		{raw: "thumbnail", want: workflows.DownloadSizeThumbnail},
+		{raw: "preview", want: workflows.DownloadSizePreview},
+		{raw: "fullsize", want: workflows.DownloadSizeFullsize},
 		{raw: "", wantErr: true},
 		{raw: "bogus", wantErr: true},
 	}
@@ -318,23 +318,23 @@ func TestPrintDownloadSizePlan(t *testing.T) {
 	}{
 		{
 			name: "preview only, no resize",
-			opts: workflows.DownloadAlbumOptions{Size: immichapi.AssetMediaSizePreview},
+			opts: workflows.DownloadAlbumOptions{Size: workflows.DownloadSizePreview},
 			want: []string{"--size preview for photo/other assets", "videos: downloaded as a static preview image (--size preview)"},
 		},
 		{
 			name:     "original size, no resize: no video caveat needed",
-			opts:     workflows.DownloadAlbumOptions{Size: immichapi.AssetMediaSizeOriginal},
+			opts:     workflows.DownloadAlbumOptions{Size: workflows.DownloadSizeOriginal},
 			want:     []string{"--size original for photo/other assets"},
 			dontWant: []string{"videos:"},
 		},
 		{
 			name: "preview + resize-video-preset: videos always go original+transcode",
-			opts: workflows.DownloadAlbumOptions{Size: immichapi.AssetMediaSizePreview, ResizeVideo: workflows.ResizeVideoOptions{Enabled: true, Preset: workflows.ResizeVideoPreset1080pWebFriendly}},
+			opts: workflows.DownloadAlbumOptions{Size: workflows.DownloadSizePreview, ResizeVideo: workflows.ResizeVideoOptions{Enabled: true, Preset: workflows.ResizeVideoPreset1080pWebFriendly}},
 			want: []string{"--size preview for photo/other assets", "videos: downloaded as original and re-encoded to MP4 via --resize-video-preset 1080p-web-friendly"},
 		},
 		{
 			name: "resize enabled",
-			opts: workflows.DownloadAlbumOptions{Size: immichapi.AssetMediaSizePreview, Resize: workflows.ResizeOptions{Enabled: true, Quality: 80}},
+			opts: workflows.DownloadAlbumOptions{Size: workflows.DownloadSizePreview, Resize: workflows.ResizeOptions{Enabled: true, Quality: 80}},
 			want: []string{"images: re-encoded to JPEG via --resize (quality 80)"},
 		},
 	}
@@ -345,9 +345,13 @@ func TestPrintDownloadSizePlan(t *testing.T) {
 			r, w, _ := os.Pipe()
 			os.Stdout = w
 			printDownloadSizePlan(tc.opts)
-			w.Close()
+			if err := w.Close(); err != nil {
+				t.Fatalf("closing pipe writer: %v", err)
+			}
 			os.Stdout = oldStdout
-			buf.ReadFrom(r)
+			if _, err := buf.ReadFrom(r); err != nil {
+				t.Fatalf("reading captured output: %v", err)
+			}
 			out := buf.String()
 
 			for _, want := range tc.want {
@@ -377,9 +381,13 @@ func TestPrintDownloadAlbumSyncPlan(t *testing.T) {
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 	printDownloadAlbumSyncPlan(album, plan)
-	w.Close()
+	if err := w.Close(); err != nil {
+		t.Fatalf("closing pipe writer: %v", err)
+	}
 	os.Stdout = oldStdout
-	buf.ReadFrom(r)
+	if _, err := buf.ReadFrom(r); err != nil {
+		t.Fatalf("reading captured output: %v", err)
+	}
 	out := buf.String()
 
 	for _, want := range []string{"1 to add", "1 to update", "1 to remove", "new.jpg", "changed.jpg", "gone.jpg"} {

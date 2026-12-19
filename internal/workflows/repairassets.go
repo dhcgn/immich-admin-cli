@@ -246,7 +246,7 @@ func RepairAsset(ctx context.Context, c *client.Client, assetID openapi_types.UU
 	if err := downloadOriginalTo(ctx, c, assetID, srcPath); err != nil {
 		return "", fmt.Errorf("downloading original: %w", err)
 	}
-	defer os.Remove(srcPath)
+	defer func() { _ = os.Remove(srcPath) }()
 
 	// A file whose bytes are actually a Google Takeout JSON sidecar is not a
 	// repairable image (it has no image data at all). The repair modes can't
@@ -314,7 +314,7 @@ func RepairAsset(ctx context.Context, c *client.Client, assetID openapi_types.UU
 		}
 		strategyName = chosen.Name()
 	}
-	defer os.Remove(repairedPath)
+	defer func() { _ = os.Remove(repairedPath) }()
 
 	fmt.Printf("%s: applying %q repair, re-importing repaired file\n", assetID, strategyName)
 
@@ -342,7 +342,7 @@ func repairTakeoutSidecar(ctx context.Context, c *client.Client, assetID openapi
 	if err := downloadOriginalTo(ctx, c, assetID, srcPath); err != nil {
 		return "", fmt.Errorf("downloading original: %w", err)
 	}
-	defer os.Remove(srcPath)
+	defer func() { _ = os.Remove(srcPath) }()
 
 	analysis, err := analyzeTakeoutSidecar(srcPath)
 	if err != nil {
@@ -382,7 +382,7 @@ func analyzeJPEG(path string) (JPEGAnalysis, error) {
 	if err != nil {
 		return JPEGAnalysis{}, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fi, err := f.Stat()
 	if err != nil {
@@ -414,7 +414,7 @@ func probeTakeoutSidecarHead(ctx context.Context, c *client.Client, id openapi_t
 	if err != nil {
 		return TakeoutSidecarAnalysis{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -436,7 +436,7 @@ func downloadOriginalTo(ctx context.Context, c *client.Client, id openapi_types.
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -447,7 +447,6 @@ func downloadOriginalTo(ctx context.Context, c *client.Client, id openapi_types.
 	if err != nil {
 		return fmt.Errorf("creating temp file %q: %w", destPath, err)
 	}
-	defer f.Close()
 
 	total := resp.ContentLength
 	if total <= 0 {
@@ -458,7 +457,11 @@ func downloadOriginalTo(ctx context.Context, c *client.Client, id openapi_types.
 	src := prog.Wrap(resp.Body)
 	defer prog.Finish()
 	if _, err := io.Copy(f, src); err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing temp file %q: %w", destPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing temp file %q: %w", destPath, err)
 	}
 	return nil
 }

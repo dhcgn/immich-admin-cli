@@ -39,8 +39,7 @@ func dateFromOCRCommand() *cli.Command {
 			"album-propagated assets are tagged " + workflows.DateFromOCRAlbumTag + "), [n]ext album (skip the " +
 			"rest of this album's hits; an asset also in another album is still shown there), [y] enter another year, " +
 			"[o]pen in browser, [q]uit.\n" +
-			"Setting the date uses the deprecated PUT /assets/{id} (updateAsset), the only Immich API that can " +
-			"set a capture date (documented exception).",
+			"Setting the date uses PATCH /assets/{id} (updateAsset).",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "album-id", Usage: "scan every asset in this album `UUID`"},
 			&cli.StringFlag{Name: "album-name", Usage: "scan every asset in the album with this exact `NAME`"},
@@ -156,7 +155,6 @@ func clientWorkflowDateFromOCR(ctx context.Context, cmd *cli.Command) error {
 			// pointless prompts; only review what may need a change.
 			cands = withoutMatching(cands)
 		}
-		fmt.Println("Note: setting dates uses the deprecated PUT /assets/{id} endpoint — Immich has no replacement for setting a capture date.")
 		groups, err := groupOCRCandidates(cands, album, func(id openapi_types.UUID) ([]immichapi.AlbumResponseDto, error) {
 			return workflows.AlbumsForAsset(ctx, c, id)
 		})
@@ -183,7 +181,6 @@ func clientWorkflowDateFromOCR(ctx context.Context, cmd *cli.Command) error {
 		}
 		return joinErrs(fetchErr, scanErr)
 	}
-	fmt.Println("Note: setting dates uses the deprecated PUT /assets/{id} endpoint — Immich has no replacement for setting a capture date.")
 	failures := 0
 	for _, cand := range changes {
 		y, _ := cand.ProposedYear()
@@ -242,10 +239,10 @@ func printOCRReport(w io.Writer, cands []workflows.OCRYearCandidate, scanned int
 			line += fmt.Sprintf("  (years %v, skipped)", cand.Years)
 			ambiguous++
 		}
-		fmt.Fprintln(w, line)
-		fmt.Fprintf(w, "           %s\n", assetLink(server, a.Id))
+		_, _ = fmt.Fprintln(w, line)
+		_, _ = fmt.Fprintf(w, "           %s\n", assetLink(server, a.Id))
 	}
-	fmt.Fprintf(w, "--- %d asset(s) scanned, %d with an OCR year: %d change, %d already matching, %d ambiguous ---\n",
+	_, _ = fmt.Fprintf(w, "--- %d asset(s) scanned, %d with an OCR year: %d change, %d already matching, %d ambiguous ---\n",
 		scanned, len(cands), len(changes), matches, ambiguous)
 	return changes
 }
@@ -341,16 +338,16 @@ type ocrReview struct {
 func (r *ocrReview) run(groups []ocrGroup) error {
 	r.done = map[openapi_types.UUID]bool{}
 	if len(groups) == 0 {
-		fmt.Fprintln(r.out, "No asset with an OCR year found.")
+		_, _ = fmt.Fprintln(r.out, "No asset with an OCR year found.")
 		return nil
 	}
 	changed := 0
 groupsLoop:
 	for _, g := range groups {
 		if g.Album != nil {
-			fmt.Fprintf(r.out, "\nAlbum %q (%d asset(s), %d with an OCR year)  %s/albums/%s\n", g.Album.AlbumName, g.Album.AssetCount, len(g.Cands), r.server, g.Album.Id)
+			_, _ = fmt.Fprintf(r.out, "\nAlbum %q (%d asset(s), %d with an OCR year)  %s/albums/%s\n", g.Album.AlbumName, g.Album.AssetCount, len(g.Cands), r.server, g.Album.Id)
 		} else {
-			fmt.Fprintf(r.out, "\nAssets in no album (%d with an OCR year)\n", len(g.Cands))
+			_, _ = fmt.Fprintf(r.out, "\nAssets in no album (%d with an OCR year)\n", len(g.Cands))
 		}
 		for i, cand := range g.Cands {
 			if r.done[cand.Asset.Id] {
@@ -366,7 +363,7 @@ groupsLoop:
 			}
 		}
 	}
-	fmt.Fprintf(r.out, "--- %d asset(s) changed ---\n", changed)
+	_, _ = fmt.Fprintf(r.out, "--- %d asset(s) changed ---\n", changed)
 	if r.failures > 0 {
 		return fmt.Errorf("%d change(s) failed", r.failures)
 	}
@@ -380,15 +377,15 @@ func (r *ocrReview) reviewOne(g ocrGroup, i int, cand workflows.OCRYearCandidate
 	a := cand.Asset
 	year, haveYear := cand.ProposedYear()
 	for {
-		fmt.Fprintf(r.out, "  [%d/%d] %s   OCR %q   now %s", i+1, len(g.Cands), a.OriginalFileName, strings.Join(cand.Texts, " | "), a.LocalDateTime.Format(ocrTimeFmt))
+		_, _ = fmt.Fprintf(r.out, "  [%d/%d] %s   OCR %q   now %s", i+1, len(g.Cands), a.OriginalFileName, strings.Join(cand.Texts, " | "), a.LocalDateTime.Format(ocrTimeFmt))
 		if haveYear && year != a.LocalDateTime.Year() {
-			fmt.Fprintf(r.out, " -> %s", workflows.OCRTargetDate(year).Format(ocrTimeFmt))
+			_, _ = fmt.Fprintf(r.out, " -> %s", workflows.OCRTargetDate(year).Format(ocrTimeFmt))
 		} else if haveYear {
-			fmt.Fprintf(r.out, "  (year %d matches)", year)
+			_, _ = fmt.Fprintf(r.out, "  (year %d matches)", year)
 		} else {
-			fmt.Fprintf(r.out, "  (several years %v)", cand.Years)
+			_, _ = fmt.Fprintf(r.out, "  (several years %v)", cand.Years)
 		}
-		fmt.Fprintf(r.out, "\n        %s\n        ", assetLink(r.server, a.Id))
+		_, _ = fmt.Fprintf(r.out, "\n        %s\n        ", assetLink(r.server, a.Id))
 
 		opts := []string{"[s]kip"}
 		if haveYear && year != a.LocalDateTime.Year() {
@@ -398,7 +395,7 @@ func (r *ocrReview) reviewOne(g ocrGroup, i int, cand workflows.OCRYearCandidate
 			opts = append(opts, fmt.Sprintf("[a]lbum -> %d", year))
 		}
 		opts = append(opts, "[n]ext album (skip rest)", "[y]ear...", "[o]pen", "[q]uit")
-		fmt.Fprintf(r.out, "%s: ", strings.Join(opts, "  "))
+		_, _ = fmt.Fprintf(r.out, "%s: ", strings.Join(opts, "  "))
 
 		answer, ok := r.read()
 		if !ok {
@@ -408,42 +405,42 @@ func (r *ocrReview) reviewOne(g ocrGroup, i int, cand workflows.OCRYearCandidate
 		case "", "s", "skip":
 			return 0, false, false
 		case "n", "next":
-			fmt.Fprintf(r.out, "        Skipping the remaining %d hit(s) of this album.\n", len(g.Cands)-i)
+			_, _ = fmt.Fprintf(r.out, "        Skipping the remaining %d hit(s) of this album.\n", len(g.Cands)-i)
 			return 0, false, true
 		case "q", "quit":
 			return 0, true, false
 		case "o", "open":
 			if err := r.open(assetLink(r.server, a.Id)); err != nil {
-				fmt.Fprintf(r.out, "Could not open browser: %v\n", err)
+				_, _ = fmt.Fprintf(r.out, "Could not open browser: %v\n", err)
 			}
 		case "y", "year":
-			fmt.Fprintf(r.out, "        Year (1800-%d): ", time.Now().Year())
+			_, _ = fmt.Fprintf(r.out, "        Year (1800-%d): ", time.Now().Year())
 			s, ok := r.read()
 			if !ok {
 				return 0, true, false
 			}
 			y, err := strconv.Atoi(s)
 			if err != nil || y < 1800 || y > time.Now().Year() {
-				fmt.Fprintf(r.out, "        Invalid year %q.\n", s)
+				_, _ = fmt.Fprintf(r.out, "        Invalid year %q.\n", s)
 				continue
 			}
 			year, haveYear = y, true
 		case "t", "this":
 			if !haveYear || year == a.LocalDateTime.Year() {
-				fmt.Fprintln(r.out, "        Nothing to change for this asset.")
+				_, _ = fmt.Fprintln(r.out, "        Nothing to change for this asset.")
 				continue
 			}
 			return r.apply([]immichapi.AssetResponseDto{a}, year, workflows.DateFromOCRTag), false, false
 		case "a", "album":
 			if !haveYear || g.Album == nil {
-				fmt.Fprintln(r.out, "        No album change possible here.")
+				_, _ = fmt.Fprintln(r.out, "        No album change possible here.")
 				continue
 			}
 			if n, applied := r.confirmAlbum(g.Album, a, year); applied {
 				return n, false, true
 			}
 		default:
-			fmt.Fprintf(r.out, "        Unknown choice %q.\n", answer)
+			_, _ = fmt.Fprintf(r.out, "        Unknown choice %q.\n", answer)
 		}
 	}
 }
@@ -455,20 +452,20 @@ func (r *ocrReview) reviewOne(g ocrGroup, i int, cand workflows.OCRYearCandidate
 func (r *ocrReview) confirmAlbum(album *immichapi.AlbumResponseDto, trigger immichapi.AssetResponseDto, year int) (int, bool) {
 	assets, err := r.albumAssets(album.Id)
 	if err != nil {
-		fmt.Fprintf(r.out, "        Could not list album assets: %v\n", err)
+		_, _ = fmt.Fprintf(r.out, "        Could not list album assets: %v\n", err)
 		return 0, false
 	}
 	slices.SortFunc(assets, func(a, b immichapi.AssetResponseDto) int { return a.LocalDateTime.Compare(b.LocalDateTime) })
 	target := workflows.OCRTargetDate(year).Format(ocrTimeFmt)
 
 	var self, others []immichapi.AssetResponseDto
-	fmt.Fprintf(r.out, "\n  Album %q: setting the year to %d would change:\n", album.AlbumName, year)
+	_, _ = fmt.Fprintf(r.out, "\n  Album %q: setting the year to %d would change:\n", album.AlbumName, year)
 	for _, a := range assets {
 		if a.LocalDateTime.Year() == year {
-			fmt.Fprintf(r.out, "    keep    %-40s  %s  (year matches)\n", a.OriginalFileName, a.LocalDateTime.Format(ocrTimeFmt))
+			_, _ = fmt.Fprintf(r.out, "    keep    %-40s  %s  (year matches)\n", a.OriginalFileName, a.LocalDateTime.Format(ocrTimeFmt))
 			continue
 		}
-		fmt.Fprintf(r.out, "    change  %-40s  %s -> %s\n", a.OriginalFileName, a.LocalDateTime.Format(ocrTimeFmt), target)
+		_, _ = fmt.Fprintf(r.out, "    change  %-40s  %s -> %s\n", a.OriginalFileName, a.LocalDateTime.Format(ocrTimeFmt), target)
 		if a.Id == trigger.Id {
 			self = append(self, a)
 		} else {
@@ -477,13 +474,13 @@ func (r *ocrReview) confirmAlbum(album *immichapi.AlbumResponseDto, trigger immi
 	}
 	total := len(self) + len(others)
 	if total == 0 {
-		fmt.Fprintln(r.out, "  Nothing to change: every asset is already in that year.")
+		_, _ = fmt.Fprintln(r.out, "  Nothing to change: every asset is already in that year.")
 		return 0, false
 	}
-	fmt.Fprintf(r.out, "  Set %d of %d asset(s) to %s and tag them? [y/N]: ", total, len(assets), target)
+	_, _ = fmt.Fprintf(r.out, "  Set %d of %d asset(s) to %s and tag them? [y/N]: ", total, len(assets), target)
 	answer, ok := r.read()
 	if !ok || (answer != "y" && answer != "yes") {
-		fmt.Fprintln(r.out, "  Not changed.")
+		_, _ = fmt.Fprintln(r.out, "  Not changed.")
 		return 0, false
 	}
 	n := r.apply(self, year, workflows.DateFromOCRTag) + r.apply(others, year, workflows.DateFromOCRAlbumTag)
@@ -498,7 +495,7 @@ func (r *ocrReview) apply(assets []immichapi.AssetResponseDto, year int, tag str
 		return 0
 	}
 	if err := r.setYear(assets, year, tag); err != nil {
-		fmt.Fprintf(r.out, "Error: %v\n", err)
+		_, _ = fmt.Fprintf(r.out, "Error: %v\n", err)
 		r.failures++
 		return 0
 	}

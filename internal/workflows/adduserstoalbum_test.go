@@ -96,15 +96,15 @@ func TestFilterAlbums(t *testing.T) {
 func user(name, email string) immichapi.UserResponseDto {
 	return immichapi.UserResponseDto{
 		Id:    openapi_types.UUID(uuid.New()),
-		Name:  name,
-		Email: openapi_types.Email(email),
+		Name:  &name,
+		Email: email,
 	}
 }
 
 func userNames(users []immichapi.UserResponseDto) []string {
 	out := make([]string, 0, len(users))
 	for _, u := range users {
-		out = append(out, u.Name)
+		out = append(out, UserDisplayName(u))
 	}
 	return out
 }

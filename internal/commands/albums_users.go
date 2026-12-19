@@ -58,7 +58,7 @@ func albumsAddUsers(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if cmd.Bool("dry-run") {
-		fmt.Printf("[dry-run] would share album %s with %s <%s> as %s\n", albumID, user.Name, user.Email, role)
+		fmt.Printf("[dry-run] would share album %s with %s <%s> as %s\n", albumID, workflows.UserDisplayName(*user), user.Email, role)
 		return nil
 	}
 
@@ -73,7 +73,7 @@ func albumsAddUsers(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("sharing album: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "Shared album %s with %s <%s> as %s\n", albumID, user.Name, user.Email, role)
+	fmt.Fprintf(os.Stderr, "Shared album %s with %s <%s> as %s\n", albumID, workflows.UserDisplayName(*user), user.Email, role)
 	return nil
 }
 

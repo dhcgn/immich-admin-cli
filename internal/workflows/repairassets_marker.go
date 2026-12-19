@@ -27,19 +27,23 @@ func (markerStrategy) Repair(src, dst string) error {
 	if err != nil {
 		return fmt.Errorf("opening %q: %w", src, err)
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 
 	out, err := os.Create(dst)
 	if err != nil {
 		return fmt.Errorf("creating %q: %w", dst, err)
 	}
-	defer out.Close()
 
 	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
 		return fmt.Errorf("copying image data: %w", err)
 	}
 	if _, err := out.Write([]byte{0xFF, 0xD9}); err != nil {
+		_ = out.Close()
 		return fmt.Errorf("appending EOI marker: %w", err)
+	}
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("closing %q: %w", dst, err)
 	}
 	return nil
 }

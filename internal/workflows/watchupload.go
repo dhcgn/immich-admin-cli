@@ -174,14 +174,14 @@ func saveWatchUploadState(watchDir string, st map[string]watchUploadEntry) error
 	_, werr := tmp.Write(data)
 	cerr := tmp.Close()
 	if werr != nil || cerr != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		if werr != nil {
 			return fmt.Errorf("writing state %q: %w", path, werr)
 		}
 		return fmt.Errorf("writing state %q: %w", path, cerr)
 	}
 	if err := os.Rename(tmpPath, path); err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("writing state %q: %w", path, err)
 	}
 	return nil
@@ -239,7 +239,7 @@ func ResolveOrCreateAlbumByName(ctx context.Context, c *client.Client, name stri
 	if !yes {
 		fmt.Printf("Create album %q? [y/N]: ", name)
 		var answer string
-		fmt.Scanln(&answer)
+		_, _ = fmt.Scanln(&answer)
 		answer = strings.ToLower(strings.TrimSpace(answer))
 		if answer != "y" && answer != "yes" {
 			return immichapi.AlbumResponseDto{}, fmt.Errorf("album %q does not exist (creation declined)", name)
@@ -271,7 +271,7 @@ func ensureWatchTag(ctx context.Context, c *client.Client, value string, dryRun,
 	if !yes {
 		fmt.Printf("Create tag %q? [y/N]: ", value)
 		var answer string
-		fmt.Scanln(&answer)
+		_, _ = fmt.Scanln(&answer)
 		answer = strings.ToLower(strings.TrimSpace(answer))
 		if answer != "y" && answer != "yes" {
 			return openapi_types.UUID{}, fmt.Errorf("tag %q does not exist (creation declined)", value)

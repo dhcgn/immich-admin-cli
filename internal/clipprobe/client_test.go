@@ -46,7 +46,9 @@ func TestFindSimilarRoundtrip(t *testing.T) {
 			buf := make([]byte, 4)
 			n, _ := f.Read(buf)
 			gotFileBytes = buf[:n]
-			f.Close()
+			if err := f.Close(); err != nil {
+				t.Errorf("closing uploaded file: %v", err)
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(SimilarResponse{

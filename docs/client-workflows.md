@@ -99,7 +99,7 @@ immich-admin cw repair-assets --mode takeout-json --check-all-assets --dry-run
 
 `fix-album-dates` recognizes albums named `yyyy-MM-dd <title>` or `yyyy <title>`. It compares `LocalDateTime`, Immich's timezone-naive photographer-local timestamp, to the date implied by the album name. Use `--offset-days` to tolerate near-boundary camera or timezone errors.
 
-Exact-day albums can be corrected while retaining each asset's time of day; year-only albums are report-only. This is the only command that intentionally uses Immich's deprecated `updateAsset` endpoint because no replacement can set a capture date.
+Exact-day albums can be corrected while retaining each asset's time of day; year-only albums are report-only. Fixes use `PATCH /assets/{id}` (`updateAsset`).
 
 ```sh
 # Report first
@@ -129,7 +129,7 @@ immich-admin cw date-from-ocr https://immich.example.com/photos/<id> --interacti
 immich-admin cw date-from-ocr --all --interactive
 ```
 
-`--interactive` offers `[s]kip`, `[t]his -> YYYY`, `[a]lbum -> YYYY`, `[n]ext album` (skip the rest of this album), `[y]ear...` (type another year), `[o]pen` (browser) and `[q]uit`. `[a]lbum` lists every asset of the album with its current and new date and asks again (default No); assets that are already in that year are kept, and the propagated ones are tagged `immich-admin-cli/date-from-ocr-album`. `--all` finds many numbers that are not dates (e.g. "seit 1938", "2000 qm"), so it is refused together with `--yes`; review the `--all --json` report or use `--all --interactive`. Album-wide changes are not available outside `--interactive`. Like `fix-album-dates`, this uses the deprecated `updateAsset` endpoint.
+`--interactive` offers `[s]kip`, `[t]his -> YYYY`, `[a]lbum -> YYYY`, `[n]ext album` (skip the rest of this album), `[y]ear...` (type another year), `[o]pen` (browser) and `[q]uit`. `[a]lbum` lists every asset of the album with its current and new date and asks again (default No); assets that are already in that year are kept, and the propagated ones are tagged `immich-admin-cli/date-from-ocr-album`. `--all` finds many numbers that are not dates (e.g. "seit 1938", "2000 qm"), so it is refused together with `--yes`; review the `--all --json` report or use `--all --interactive`. Album-wide changes are not available outside `--interactive`. Dates are set via `PATCH /assets/{id}` (`updateAsset`).
 
 ## Download or Mirror an Album
 

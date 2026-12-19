@@ -15,8 +15,8 @@ func TestResolveDownloadThumbnailSize(t *testing.T) {
 		{raw: "fullsize", want: immichapi.AssetMediaSizeFullsize},
 		{raw: "preview", want: immichapi.AssetMediaSizePreview},
 		{raw: "thumbnail", want: immichapi.AssetMediaSizeThumbnail},
-		// "original" is deprecated on GET /assets/{id}/thumbnail per the
-		// OpenAPI spec and must be rejected here (use download-original).
+		// "original" is not part of AssetMediaSize (Immich v4) and must be
+		// rejected here (use download-original).
 		{raw: "original", wantErr: true},
 		{raw: "", wantErr: true},
 		{raw: "bogus", wantErr: true},

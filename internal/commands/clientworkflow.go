@@ -258,7 +258,7 @@ func clientWorkflowAddUsersToAlbumWithPattern(ctx context.Context, cmd *cli.Comm
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Target user: %s <%s> (%s)\n", user.Name, user.Email, user.Id)
+	fmt.Printf("Target user: %s <%s> (%s)\n", workflows.UserDisplayName(*user), user.Email, user.Id)
 
 	opts := workflows.AddUsersToAlbumOptions{
 		Include: include,
@@ -277,7 +277,7 @@ func clientWorkflowAddUsersToAlbumWithPattern(ctx context.Context, cmd *cli.Comm
 		return nil
 	}
 
-	fmt.Printf("%d album(s) would be shared with %s as %s:\n", len(albums), user.Name, role)
+	fmt.Printf("%d album(s) would be shared with %s as %s:\n", len(albums), workflows.UserDisplayName(*user), role)
 	for _, a := range albums {
 		note := ""
 		if _, already := workflows.AlbumHasUser(a, user.Id); already {
@@ -295,7 +295,7 @@ func clientWorkflowAddUsersToAlbumWithPattern(ctx context.Context, cmd *cli.Comm
 			return nil
 		}
 	} else if !dryRun && !yes {
-		fmt.Printf("Share these %d album(s) with %s? [y/N]: ", len(albums), user.Name)
+		fmt.Printf("Share these %d album(s) with %s? [y/N]: ", len(albums), workflows.UserDisplayName(*user))
 		if !confirm(os.Stdin) {
 			fmt.Println("Aborted.")
 			return nil
@@ -318,7 +318,7 @@ func selectAlbumsInteractively(in io.Reader, out io.Writer, albums []immichapi.A
 			continue
 		}
 
-		fmt.Fprintf(out, "Share %q (%d asset(s)) with %s as %s? [y/N]: ", a.AlbumName, a.AssetCount, user.Name, role)
+		_, _ = fmt.Fprintf(out, "Share %q (%d asset(s)) with %s as %s? [y/N]: ", a.AlbumName, a.AssetCount, workflows.UserDisplayName(user), role)
 		if !scanner.Scan() {
 			break
 		}
@@ -458,7 +458,7 @@ func readReplacePairLines(path string) ([]string, error) {
 		if err != nil {
 			return nil, fmt.Errorf("opening replace-file: %w", err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		r = f
 	}
 
@@ -486,9 +486,7 @@ func fixAlbumDatesCommand() *cli.Command {
 			"outside the range implied by the name. For exact-day albums, offers to fix mismatches by setting the " +
 			"asset's date to the album's date (keeping the original time of day). Year-only albums have no single " +
 			"unambiguous date to fix to, so their mismatches are reported only, never changed.\n" +
-			"This is the one deliberate exception to this project's rule against deprecated endpoints: fixing " +
-			"uses PUT /assets/{id} (updateAsset), the only Immich API that can set an asset's capture date, which " +
-			"upstream marks deprecated with no working replacement.",
+			"Fixing sets each asset's capture date via PATCH /assets/{id} (updateAsset).",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
 				Name:  "dry-run",
@@ -539,8 +537,6 @@ func clientWorkflowFixAlbumDates(ctx context.Context, cmd *cli.Command) error {
 		fmt.Println("Nothing to fix.")
 		return nil
 	}
-
-	fmt.Println("Note: fixing uses the deprecated PUT /assets/{id} endpoint — Immich has not shipped a replacement for setting an asset's capture date.")
 
 	// --interactive shows, confirms, and applies one album at a time (rather
 	// than batching every fix to the end) so a prompt never refers back to
@@ -682,16 +678,16 @@ func validateMergeAlbumFlags(fromStr, intoStr string) (openapi_types.UUID, opena
 // LocalDateTime and, for day-precision albums, the date it would be fixed
 // to.
 func printAlbumDateCheck(w io.Writer, check workflows.AlbumDateCheck, server string, offsetDays int) {
-	fmt.Fprintf(w, "%s (%s)  pattern=%s  range=%s..%s (\u00b1%d day(s))\n",
+	_, _ = fmt.Fprintf(w, "%s (%s)  pattern=%s  range=%s..%s (\u00b1%d day(s))\n",
 		check.Album.AlbumName, check.Album.Id, check.Pattern.Kind,
 		check.Pattern.From.Format("2006-01-02"), check.Pattern.To.Format("2006-01-02"), offsetDays)
-	fmt.Fprintf(w, "%s/albums/%s\n", server, check.Album.Id)
+	_, _ = fmt.Fprintf(w, "%s/albums/%s\n", server, check.Album.Id)
 	for _, a := range check.Mismatches {
 		if check.Pattern.Kind == workflows.PatternDay {
 			fixed, _ := workflows.ComputeFixedDateTime(a, check.Pattern)
-			fmt.Fprintf(w, "  %s  %s  local=%s  -> %s\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"), fixed.Format("2006-01-02 15:04:05"))
+			_, _ = fmt.Fprintf(w, "  %s  %s  local=%s  -> %s\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"), fixed.Format("2006-01-02 15:04:05"))
 		} else {
-			fmt.Fprintf(w, "  %s  %s  local=%s  (report only, no automatic fix)\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"))
+			_, _ = fmt.Fprintf(w, "  %s  %s  local=%s  (report only, no automatic fix)\n", a.Id, a.OriginalFileName, a.LocalDateTime.Format("2006-01-02 15:04:05"))
 		}
 	}
 }
@@ -727,7 +723,7 @@ func reviewAndFixAlbumDatesInteractively(
 			continue
 		}
 
-		fmt.Fprintf(out, "Fix %d asset(s) in %q? [y/N]: ", len(check.Mismatches), check.Album.AlbumName)
+		_, _ = fmt.Fprintf(out, "Fix %d asset(s) in %q? [y/N]: ", len(check.Mismatches), check.Album.AlbumName)
 		if !scanner.Scan() {
 			break
 		}
@@ -737,14 +733,14 @@ func reviewAndFixAlbumDatesInteractively(
 		}
 
 		if err := fix(ctx, []workflows.AlbumDateCheck{check}, opts); err != nil {
-			fmt.Fprintf(out, "Error: %s: %v\n", check.Album.AlbumName, err)
+			_, _ = fmt.Fprintf(out, "Error: %s: %v\n", check.Album.AlbumName, err)
 			failed++
 			continue
 		}
 		fixed += len(check.Mismatches)
 	}
 
-	fmt.Fprintf(out, "--- %d asset(s) fixed ---\n", fixed)
+	_, _ = fmt.Fprintf(out, "--- %d asset(s) fixed ---\n", fixed)
 	if failed > 0 {
 		return fmt.Errorf("%d album(s) failed to fix", failed)
 	}
@@ -1227,7 +1223,7 @@ func clientWorkflowRepairAssets(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return fmt.Errorf("creating temp dir: %w", err)
 	}
-	defer os.RemoveAll(tempDir)
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	opts := workflows.RepairAssetsOptions{
 		Mode:         mode,
@@ -1306,22 +1302,22 @@ func resolveDownloadAlbum(ctx context.Context, c *client.Client, albumID *openap
 	return resolveAlbumByName(ctx, c, os.Stdin, os.Stdout, albumName, autoYes)
 }
 
-// resolveDownloadAlbumSize validates the --size flag value against the full
-// AssetMediaSize enum (fullsize, original, preview, thumbnail).
-// "original" is accepted here even though the OpenAPI spec deprecates
-// size=original on GET /assets/{id}/thumbnail ("Use the original endpoint
-// directly instead"): download-album's workflow layer special-cases
-// original to the dedicated GET /assets/{id}/original endpoint (see
-// fetchAssetStream) and never sends size=original to the thumbnail
-// endpoint, so it is exempt from that deprecation. Contrast with
+// resolveDownloadAlbumSize validates the --size flag value for the download
+// workflows (original, fullsize, preview, thumbnail). "original" is a
+// CLI-level choice, not an AssetMediaSize enum member (Immich v4 removed it
+// from the enum): the workflow layer fetches it from the dedicated
+// GET /assets/{id}/original endpoint (see fetchAssetStream) and only sends
+// fullsize/preview/thumbnail to the thumbnail endpoint. Contrast with
 // download-thumbnail, a thin direct wrapper over the thumbnail endpoint,
-// which rejects "original" for exactly this reason.
-func resolveDownloadAlbumSize(raw string) (immichapi.AssetMediaSize, error) {
-	size := immichapi.AssetMediaSize(raw)
-	if !size.Valid() {
-		return "", fmt.Errorf("invalid --size %q: must be one of %q, %q, %q, %q", raw, immichapi.AssetMediaSizeOriginal, immichapi.AssetMediaSizeFullsize, immichapi.AssetMediaSizePreview, immichapi.AssetMediaSizeThumbnail)
+// which rejects "original".
+func resolveDownloadAlbumSize(raw string) (workflows.DownloadSize, error) {
+	size := workflows.DownloadSize(raw)
+	switch size {
+	case workflows.DownloadSizeOriginal, workflows.DownloadSizeFullsize, workflows.DownloadSizePreview, workflows.DownloadSizeThumbnail:
+		return size, nil
+	default:
+		return "", fmt.Errorf("invalid --size %q: must be one of %q, %q, %q, %q", raw, workflows.DownloadSizeOriginal, workflows.DownloadSizeFullsize, workflows.DownloadSizePreview, workflows.DownloadSizeThumbnail)
 	}
-	return size, nil
 }
 
 func downloadAlbumCommand() *cli.Command {
@@ -1355,8 +1351,8 @@ func downloadAlbumCommand() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "size",
-				Usage: "media variant to download: original, fullsize, preview, or thumbnail (see the AssetMediaSize spec enum)",
-				Value: string(immichapi.AssetMediaSizePreview),
+				Usage: "media variant to download: original, fullsize, preview, or thumbnail (original fetches the original file; the others use the thumbnail endpoint)",
+				Value: string(workflows.DownloadSizePreview),
 			},
 			&cli.BoolFlag{
 				Name:  "ignore-videos",
@@ -1580,8 +1576,8 @@ func printDownloadSizePlan(opts workflows.DownloadAlbumOptions) {
 	fmt.Printf("Download plan: --size %s for photo/other assets\n", opts.Size)
 	switch {
 	case opts.ResizeVideo.Enabled:
-		fmt.Printf("  videos: downloaded as %s and re-encoded to MP4 via --resize-video-preset %s (regardless of --size above)\n", immichapi.AssetMediaSizeOriginal, opts.ResizeVideo.Preset)
-	case opts.Size != immichapi.AssetMediaSizeOriginal:
+		fmt.Printf("  videos: downloaded as %s and re-encoded to MP4 via --resize-video-preset %s (regardless of --size above)\n", workflows.DownloadSizeOriginal, opts.ResizeVideo.Preset)
+	case opts.Size != workflows.DownloadSizeOriginal:
 		fmt.Printf("  videos: downloaded as a static preview image (--size %s), NOT the real video — pass --size original or --resize-video-preset to get actual video content\n", opts.Size)
 	}
 	if opts.Resize.Enabled {

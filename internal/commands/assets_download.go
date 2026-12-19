@@ -90,7 +90,7 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 	if err != nil {
 		return fmt.Errorf("downloading asset: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -112,7 +112,6 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 	if err != nil {
 		return fmt.Errorf("creating output file %q: %w", destPath, err)
 	}
-	defer f.Close()
 
 	var src io.Reader = resp.Body
 	if prog != nil {
@@ -123,7 +122,11 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 		prog.Finish()
 	}
 	if err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing output file %q: %w", destPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing output file %q: %w", destPath, err)
 	}
 
 	fmt.Printf("Saved %s (%s)\n", destPath, formatBytesInt64(written))
@@ -132,15 +135,14 @@ func downloadOneAsset(ctx context.Context, c *client.Client, id openapi_types.UU
 
 // resolveDownloadThumbnailSize validates the --size flag value for
 // download-thumbnail, a thin direct wrapper over GET /assets/{id}/thumbnail
-// (viewAsset). Only fullsize, preview, and thumbnail are accepted:
-// "original" is deliberately rejected because the OpenAPI spec's
-// x-immich-history for this endpoint's size parameter marks it deprecated
-// ("Use the original endpoint directly instead" — i.e. assets
-// download-original / GET /assets/{id}/original).
+// (viewAsset). Only fullsize, preview, and thumbnail are accepted — the
+// complete AssetMediaSize enum since Immich v4. "original" is rejected
+// because the original is served by the separate GET /assets/{id}/original
+// endpoint (assets download-original).
 func resolveDownloadThumbnailSize(raw string) (immichapi.AssetMediaSize, error) {
 	size := immichapi.AssetMediaSize(raw)
 	if size != immichapi.AssetMediaSizeFullsize && size != immichapi.AssetMediaSizePreview && size != immichapi.AssetMediaSizeThumbnail {
-		return "", fmt.Errorf("invalid --size %q: must be one of fullsize, preview, thumbnail ('original' is not accepted — the OpenAPI spec deprecates size=original on this endpoint; use 'assets download-original' instead)", raw)
+		return "", fmt.Errorf("invalid --size %q: must be one of fullsize, preview, thumbnail ('original' is not an AssetMediaSize value — use 'assets download-original' instead)", raw)
 	}
 	return size, nil
 }
@@ -160,7 +162,7 @@ func assetsDownloadThumbnailCommand() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "size",
-				Usage: "media size: fullsize, preview, or thumbnail (see the AssetMediaSize spec enum; 'original' is not accepted here — the spec deprecates size=original on this endpoint, use 'assets download-original' instead)",
+				Usage: "media size: fullsize, preview, or thumbnail (AssetMediaSize; 'original' is not accepted here — use 'assets download-original' instead)",
 				Value: string(immichapi.AssetMediaSizePreview),
 			},
 			&cli.BoolFlag{
@@ -238,7 +240,7 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 	if err != nil {
 		return fmt.Errorf("downloading thumbnail: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
@@ -265,7 +267,6 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 	if err != nil {
 		return fmt.Errorf("creating output file %q: %w", destPath, err)
 	}
-	defer f.Close()
 
 	var src io.Reader = resp.Body
 	if prog != nil {
@@ -276,7 +277,11 @@ func downloadOneThumbnail(ctx context.Context, c *client.Client, id openapi_type
 		prog.Finish()
 	}
 	if err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing output file %q: %w", destPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("closing output file %q: %w", destPath, err)
 	}
 
 	fmt.Printf("Saved %s (%s)\n", destPath, formatBytesInt64(written))

@@ -15,7 +15,6 @@ import (
 	"github.com/urfave/cli/v3"
 
 	"github.com/dhcgn/immich-admin-cli/internal/client"
-	"github.com/dhcgn/immich-admin-cli/internal/immichapi"
 	"github.com/dhcgn/immich-admin-cli/internal/workflows"
 )
 
@@ -76,7 +75,7 @@ func watchDownloadCommand() *cli.Command {
 			&cli.StringFlag{Name: "tag-id", Usage: "tag `ID` source (mutually exclusive with --tag-value/album-*)"},
 			&cli.StringFlag{Name: "tag-value", Usage: "tag value (full path) source"},
 			&cli.StringFlag{Name: "target-dir", Usage: "local directory to sync into (created if missing)", Required: true},
-			&cli.StringFlag{Name: "size", Usage: "media variant: original, fullsize, preview, or thumbnail", Value: string(immichapi.AssetMediaSizeOriginal)},
+			&cli.StringFlag{Name: "size", Usage: "media variant: original, fullsize, preview, or thumbnail", Value: string(workflows.DownloadSizeOriginal)},
 			&cli.StringFlag{Name: "interval", Usage: "poll interval (e.g. 300s); <=0 means run once", Value: "300s"},
 			&cli.BoolFlag{Name: "once", Usage: "run a single sync and exit (for cron)"},
 			&cli.BoolFlag{Name: "dry-run", Usage: "print the planned sync without changing anything"},

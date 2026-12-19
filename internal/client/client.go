@@ -76,17 +76,18 @@ func Check(resp Response, want int) error {
 	return nil
 }
 
-// MinServerVersion is the oldest Immich server this CLI supports (3.2.0:
-// cursor search pagination, workflow logs). Compared numerically against
-// GET /server/version; the prerelease number is ignored.
+// MinServerVersion is the oldest Immich server this CLI supports (4.0.0:
+// PATCH update endpoints, cursor search pagination, OpenAPI 3.1 spec).
+// Compared numerically against GET /server/version; the prerelease number
+// is ignored.
 const (
-	MinServerMajor = 3
-	MinServerMinor = 2
+	MinServerMajor = 4
+	MinServerMinor = 0
 	MinServerPatch = 0
 )
 
 // MinServerVersionString renders the minimum supported server version for
-// user-facing messages (e.g. "3.2.0").
+// user-facing messages (e.g. "4.0.0").
 func MinServerVersionString() string {
 	return fmt.Sprintf("%d.%d.%d", MinServerMajor, MinServerMinor, MinServerPatch)
 }
@@ -117,7 +118,7 @@ func ServerTooOld(v immichapi.ServerVersionResponseDto) bool {
 	return v.Patch < MinServerPatch
 }
 
-// FormatServerVersion renders a version DTO as "3.2.0" (with "-rc.N" suffix
+// FormatServerVersion renders a version DTO as "4.0.0" (with "-rc.N" suffix
 // when the server reports a prerelease number).
 func FormatServerVersion(v immichapi.ServerVersionResponseDto) string {
 	s := fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)

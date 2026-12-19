@@ -110,23 +110,17 @@ func printAsset(a *immichapi.AssetResponseDto) {
 		a.IsFavorite, a.IsArchived, a.IsTrashed, a.IsOffline)
 }
 
-// assetsUpdateCommand exposes PUT /assets/{id} (updateAsset). Kept as a
+// assetsUpdateCommand exposes PATCH /assets/{id} (updateAsset). Kept as a
 // standalone command per project convention (a client workflow driving an
 // operation also ships the raw operation), used by `client-workflow
 // fix-album-dates` to set an asset's capture date.
-//
-// updateAsset is marked deprecated upstream with a self-referential (i.e.
-// non-existent) replacementId — no stable alternative exists for setting an
-// asset's capture date, so this is the project's one deliberate, documented
-// exception to "never use deprecated endpoints" (see AGENTS.md).
 func assetsUpdateCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "update",
-		Usage:     "⚠ DEPRECATED upstream: update one or more assets (PUT /assets/{id})",
+		Usage:     "Update one or more assets (PATCH /assets/{id})",
 		ArgsUsage: "[ASSET_ID ...]",
 		Description: "Updates fields on one or more assets, one request per ID (continues on per-ID error). " +
-			"updateAsset is deprecated upstream with no working replacement; kept only because it is the sole " +
-			"way to set an asset's capture date (used by client-workflow fix-album-dates).",
+			"Used by client-workflow fix-album-dates to set an asset's capture date.",
 		Flags: []cli.Flag{
 			idsFileFlag(),
 			&cli.StringFlag{
