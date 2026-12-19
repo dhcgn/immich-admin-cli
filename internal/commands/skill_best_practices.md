@@ -86,6 +86,12 @@ albums separate, or rename instead of merging blindly. Always run
 
 ### Canonical flows
 
+- **Find what this tool changed**: workflows that change existing assets tag each
+  changed (or replacement) asset automatically, keeping its other tags:
+  `immich-admin-cli/replace-asset`, `immich-admin-cli/repair-assets`,
+  `immich-admin-cli/reencode-no-thumbnail`, `immich-admin-cli/fix-album-dates`,
+  `immich-admin-cli/date-from-ocr` and `immich-admin-cli/date-from-ocr-album`.
+  `tags list` shows their IDs. Plain API commands such as `assets update` add no tag.
 - **Corrupt hunt**: `client-workflow find-no-thumbhash --type IMAGE -q >
   corrupt.txt` (assets Immich couldn't thumbnail), then `client-workflow
   repair-assets --mode all --ids-file corrupt.txt --dry-run` — `marker`

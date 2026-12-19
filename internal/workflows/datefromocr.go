@@ -256,19 +256,5 @@ func SetAssetsYear(ctx context.Context, c *client.Client, assets []immichapi.Ass
 			return nil
 		},
 	)
-	if dryRun {
-		fmt.Printf("[dry-run] would tag %d asset(s) with %q\n", len(changed), tag)
-		return err
-	}
-	if len(changed) == 0 {
-		return err
-	}
-	tagID, terr := ResolveOrCreateTag(ctx, c, tag)
-	if terr == nil {
-		terr = TagAssets(ctx, c, changed, tagID)
-	}
-	if terr == nil {
-		fmt.Printf("Tagged %d asset(s) with %q\n", len(changed), tag)
-	}
-	return errors.Join(err, terr)
+	return errors.Join(err, tagChangedAssets(ctx, c, changed, tag, dryRun))
 }

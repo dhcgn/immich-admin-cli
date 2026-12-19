@@ -24,6 +24,17 @@ import (
 	"time"
 )
 
+// Marker tags ("immich-admin-cli/<action>"): every workflow that changes an
+// existing asset tags the changed (or replacement) asset with its own, so
+// changed assets can be found again in Immich. See also DateFromOCRTag and
+// DateFromOCRAlbumTag.
+const (
+	ReplaceAssetTag        = "immich-admin-cli/replace-asset"
+	RepairAssetsTag        = "immich-admin-cli/repair-assets"
+	ReencodeNoThumbnailTag = "immich-admin-cli/reencode-no-thumbnail"
+	FixAlbumDatesTag       = "immich-admin-cli/fix-album-dates"
+)
+
 // Step is a single named operation within a workflow, executed for one item
 // (e.g. one asset or asset pair).
 type Step struct {

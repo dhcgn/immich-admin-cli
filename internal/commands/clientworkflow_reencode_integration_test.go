@@ -134,9 +134,6 @@ func TestReencodeNoThumbnailRoundtripIntegration(t *testing.T) {
 	if info.OriginalFileName != name {
 		t.Errorf("originalFileName = %q, want %q", info.OriginalFileName, name)
 	}
-	if info.Tags == nil || len(*info.Tags) != 1 || (*info.Tags)[0].Id != tagID {
-		t.Errorf("tags = %v, want only %s", info.Tags, tagID)
-	}
 
 	// Thumbnail generation is asynchronous.
 	deadline := time.Now().Add(60 * time.Second)
@@ -147,6 +144,8 @@ func TestReencodeNoThumbnailRoundtripIntegration(t *testing.T) {
 		time.Sleep(2 * time.Second)
 		info = getInfo(newID)
 	}
+	// After the server-side jobs, so a metadata job wiping tags is caught too.
+	assertStagingTags(t, ctx, c, newID, "reencode-test-"+unique, workflows.ReencodeNoThumbnailTag)
 
 	if r := workflows.ReencodeNoThumbnail(ctx, c, newID, opts); r.Outcome != workflows.ReencodeOutcomeSkipped {
 		t.Errorf("rerun on healthy asset = %+v, want skipped", r)

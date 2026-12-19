@@ -26,7 +26,7 @@ func reencodeNoThumbnailCommand() *cli.Command {
 			"Per asset: download the original → decode with Go image/jpeg → re-encode at --quality (EXIF, XMP, " +
 			"ICC profile and comments are carried over) → decode the result again as a self-check → re-import via " +
 			"the replace-asset flow (upload under the original's exact file name → checksum verify → copy metadata " +
-			"(albums, favorite, shared links, sidecar, stack) → copy tags → remove original, to trash by default).\n\n" +
+			"(albums, favorite, shared links, sidecar, stack) → copy tags and add the tag " + workflows.ReencodeNoThumbnailTag + " → remove original, to trash by default).\n\n" +
 			"Re-encoding is lossy (one extra JPEG generation). Assets that already have a thumbhash, are not JPEGs, " +
 			"or that Go cannot decode either (bad Huffman code, bad RST marker, 0-byte file, …) are reported as " +
 			"skipped and left untouched. --dry-run still downloads and decodes, so it reports exactly which assets " +
