@@ -8,15 +8,30 @@ Client workflows (`client-workflow`, alias `cw`) combine several Immich API call
 
 Run destructive workflows with `--dry-run` first. Workflows show their planned actions, verify a replacement upload before changing the original, and normally move originals to trash. Use `--yes` only after reviewing the preview; `--force` makes deletion permanent where a command supports it.
 
+## Marker Tags
+
+Every workflow that changes existing assets tags each changed (or replacement) asset automatically, in addition to the tags it already had. Search for these tags in Immich to find what was changed:
+
+| Tag | Set by |
+|-----|--------|
+| `immich-admin-cli/replace-asset` | `cw replace-asset` |
+| `immich-admin-cli/repair-assets` | `cw repair-assets` (repaired assets; `takeout-json` only deletes) |
+| `immich-admin-cli/reencode-no-thumbnail` | `cw reencode-no-thumbnail` |
+| `immich-admin-cli/fix-album-dates` | `cw fix-album-dates` |
+| `immich-admin-cli/date-from-ocr`, `immich-admin-cli/date-from-ocr-album` | `cw date-from-ocr` |
+
+The API key therefore needs permission to create tags and tag assets. Plain API commands such as `assets update` add no tag.
+
 ## Available Workflows
 
 | Command | Purpose |
 |---------|---------|
-| `cw replace-asset` | Replace an asset while preserving its albums, favorite state, shared links, sidecar, and stack association |
+| `cw replace-asset` | Replace an asset while preserving its albums, favorite state, shared links, sidecar, stack association, and tags |
 | `cw tag-delete` | Permanently delete tags selected by include/exclude regular expressions |
 | `cw add-users-to-album-with-pattern` | Share every matching album with a resolved user |
 | `cw find-no-thumbhash` | Find assets for which Immich has no thumbnail hash |
 | `cw repair-assets` | Repair supported JPEG/TIFF defects or delete confirmed Google Takeout JSON sidecars |
+| `cw reencode-no-thumbnail` | Re-encode and replace JPEGs that Immich cannot decode |
 | `cw fix-album-dates` | Check date-named albums and optionally correct exact-day capture dates |
 | `cw date-from-ocr` | Set capture years from a year printed in the image (OCR), per asset or interactively per album |
 | `cw download-album` | Export or synchronize an album to a local folder |
@@ -33,7 +48,8 @@ Planned re-encoding workflows (`reencode-jxl` and `reencode-jpegli`) build on `r
 1. Upload the replacement file.
 2. Verify that Immich created it and its checksum matches the local replacement.
 3. Copy the original metadata and relationships.
-4. Trash the original, or permanently delete it with `--force`.
+4. Copy the original's tags and add `immich-admin-cli/replace-asset`.
+5. Trash the original, or permanently delete it with `--force`.
 
 ```sh
 # One replacement
@@ -93,6 +109,18 @@ immich-admin cw repair-assets --mode tiff-tags --album-id <ALBUM_ID> --yes
 
 # Preview deletion of confirmed Takeout sidecars
 immich-admin cw repair-assets --mode takeout-json --check-all-assets --dry-run
+```
+
+### Re-encode JPEGs Immich Cannot Decode
+
+Some damaged JPEGs have intact markers but still never get a thumbnail (server log: "Failed to decode DCT block"). `reencode-no-thumbnail` decodes them with Go's more tolerant JPEG decoder, re-encodes them (lossy, `--quality`, default 95) with their EXIF, XMP, ICC profile and comments, and replaces the asset under the same file name. Files Go cannot decode either are reported as skipped.
+
+```sh
+# Report which assets can be re-encoded
+immich-admin cw reencode-no-thumbnail --check-all-assets --dry-run
+
+# Re-encode and replace them
+immich-admin cw reencode-no-thumbnail --check-all-assets
 ```
 
 ## Fix Dates in Date-Named Albums

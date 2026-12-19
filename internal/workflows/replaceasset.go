@@ -42,6 +42,9 @@ type ReplaceAssetOptions struct {
 	// not left behind. The original is left untouched (removal is always last
 	// and only runs after every earlier step succeeded).
 	RollbackOnFailure bool
+	// Tag is the calling workflow's marker tag, put on the new asset in
+	// addition to the original's own tags. Empty means ReplaceAssetTag.
+	Tag string
 	// Out receives step logging; nil means os.Stdout.
 	Out io.Writer
 }
@@ -55,7 +58,8 @@ type ReplaceAssetOptions struct {
 //  2. Verify the upload (asset exists, checksum matches the local file)
 //  3. Copy metadata from the old asset (albums, favorite, shared links,
 //     sidecar, stack association)
-//  4. Copy tags from the old asset (PUT /assets/copy does not cover tags)
+//  4. Copy tags from the old asset (PUT /assets/copy does not cover tags) and
+//     add the marker tag opts.Tag
 //  5. Remove the old asset (to trash by default; Force for permanent
 //     deletion) — only when !opts.KeepOriginal
 //
@@ -68,6 +72,10 @@ func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts 
 	out := opts.Out
 	if out == nil {
 		out = os.Stdout
+	}
+	tag := opts.Tag
+	if tag == "" {
+		tag = ReplaceAssetTag
 	}
 
 	var newAssetID openapi_types.UUID
@@ -97,9 +105,9 @@ func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts 
 			},
 		},
 		{
-			Name: "Copy tags from original asset",
+			Name: fmt.Sprintf("Copy tags from original asset and tag with %q", tag),
 			Run: func(ctx context.Context) error {
-				return copyAssetTags(ctx, c, pair.AssetID, newAssetID)
+				return copyAssetTags(ctx, c, pair.AssetID, newAssetID, tag)
 			},
 		},
 	}
@@ -183,8 +191,9 @@ func replacementFilePath(tempDir string, assetID openapi_types.UUID, originalFil
 }
 
 // copyAssetTags re-applies sourceID's tags to targetID (GET /assets/{id} +
-// PUT /tags/assets); PUT /assets/copy does not copy tags.
-func copyAssetTags(ctx context.Context, c *client.Client, sourceID, targetID openapi_types.UUID) error {
+// PUT /tags/assets; PUT /assets/copy does not copy tags) and adds markerTag,
+// creating it if needed.
+func copyAssetTags(ctx context.Context, c *client.Client, sourceID, targetID openapi_types.UUID, markerTag string) error {
 	info, err := c.API.GetAssetInfoWithResponse(ctx, sourceID, nil)
 	if err == nil {
 		err = client.Check(info, http.StatusOK)
@@ -192,12 +201,17 @@ func copyAssetTags(ctx context.Context, c *client.Client, sourceID, targetID ope
 	if err != nil {
 		return fmt.Errorf("fetching original asset tags: %w", err)
 	}
-	if info.JSON200.Tags == nil || len(*info.JSON200.Tags) == 0 {
-		return nil
+	markerID, err := ResolveOrCreateTag(ctx, c, markerTag)
+	if err != nil {
+		return err
 	}
-	tagIDs := make([]openapi_types.UUID, 0, len(*info.JSON200.Tags))
-	for _, t := range *info.JSON200.Tags {
-		tagIDs = append(tagIDs, t.Id)
+	tagIDs := []openapi_types.UUID{markerID}
+	if info.JSON200.Tags != nil {
+		for _, t := range *info.JSON200.Tags {
+			if t.Id != markerID {
+				tagIDs = append(tagIDs, t.Id)
+			}
+		}
 	}
 	resp, err := c.API.BulkTagAssetsWithResponse(ctx, immichapi.TagBulkAssetsDto{
 		AssetIds: []openapi_types.UUID{targetID},
@@ -207,7 +221,7 @@ func copyAssetTags(ctx context.Context, c *client.Client, sourceID, targetID ope
 		err = client.Check(resp, http.StatusOK)
 	}
 	if err != nil {
-		return fmt.Errorf("copying tags: %w", err)
+		return fmt.Errorf("tagging new asset: %w", err)
 	}
 	return nil
 }

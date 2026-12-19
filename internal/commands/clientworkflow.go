@@ -57,6 +57,9 @@ func replaceAssetCommand() *cli.Command {
 		Name:      "replace-asset",
 		Usage:     "Replace an existing asset with a new file, keeping its metadata",
 		ArgsUsage: "[ASSET_ID NEW_FILE_PATH]",
+		Description: "Uploads the new file, verifies its checksum, copies albums, favorite, shared links, sidecar, " +
+			"stack and tags from the original, tags the new asset " + workflows.ReplaceAssetTag + ", and only then " +
+			"removes the original (to trash by default).",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  "replace-file",
@@ -367,6 +370,7 @@ func clientWorkflowReplaceAsset(ctx context.Context, cmd *cli.Command) error {
 		DryRun:       dryRun,
 		Force:        force,
 		KeepOriginal: keepOriginal,
+		Tag:          workflows.ReplaceAssetTag,
 	}
 
 	return workflows.RunBatch(pairs,
@@ -488,7 +492,8 @@ func fixAlbumDatesCommand() *cli.Command {
 			"outside the range implied by the name. For exact-day albums, offers to fix mismatches by setting the " +
 			"asset's date to the album's date (keeping the original time of day). Year-only albums have no single " +
 			"unambiguous date to fix to, so their mismatches are reported only, never changed.\n" +
-			"Fixing sets each asset's capture date via PATCH /assets/{id} (updateAsset).",
+			"Fixing sets each asset's capture date via PATCH /assets/{id} (updateAsset) and tags the asset " +
+			workflows.FixAlbumDatesTag + ".",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
 				Name:  "dry-run",
@@ -1064,7 +1069,7 @@ func repairAssetsCommand() *cli.Command {
 			"a TIFF without that specific defect is reported as already-ok, never modified.\n\n" +
 			"Because the repaired bytes differ, the fix is a re-import: the repaired file is " +
 			"uploaded as a new asset, its checksum is verified, the original's metadata is copied " +
-			"onto it, and only then is the original removed. Removal is NOT gated on Immich having " +
+			"onto it, it is tagged " + workflows.RepairAssetsTag + ", and only then is the original removed. Removal is NOT gated on Immich having " +
 			"generated a thumbhash for the new asset yet — thumbnail generation is asynchronous and " +
 			"its timing depends on too many server-side factors (queue depth, load, job scheduling) " +
 			"to reliably wait for. If an earlier step (upload or checksum verify or metadata copy) " +

@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -248,7 +249,8 @@ func ComputeFixedDateTime(asset immichapi.AssetResponseDto, p AlbumDatePattern) 
 // failure. In dry-run mode it prints the planned step for each asset and
 // changes nothing.
 //
-// Fixes are applied via updateAsset (PATCH /assets/{id}).
+// Fixes are applied via updateAsset (PATCH /assets/{id}); the changed assets
+// are then tagged FixAlbumDatesTag, per album.
 func FixAlbumDates(ctx context.Context, c *client.Client, checks []AlbumDateCheck, opts FixAlbumDatesOptions) error {
 	return RunBatch(checks,
 		func(check AlbumDateCheck) string { return check.Album.AlbumName },
@@ -261,7 +263,8 @@ func FixAlbumDates(ctx context.Context, c *client.Client, checks []AlbumDateChec
 				return nil
 			}
 
-			return RunBatch(check.Mismatches,
+			var changed []openapi_types.UUID
+			err := RunBatch(check.Mismatches,
 				func(a immichapi.AssetResponseDto) string { return a.OriginalFileName },
 				func(a immichapi.AssetResponseDto) error {
 					fixed, _ := ComputeFixedDateTime(a, check.Pattern)
@@ -273,9 +276,14 @@ func FixAlbumDates(ctx context.Context, c *client.Client, checks []AlbumDateChec
 							},
 						},
 					}
-					return RunSteps(ctx, RunOptions{DryRun: opts.DryRun}, a.OriginalFileName, steps)
+					if err := RunSteps(ctx, RunOptions{DryRun: opts.DryRun}, a.OriginalFileName, steps); err != nil {
+						return err
+					}
+					changed = append(changed, a.Id)
+					return nil
 				},
 			)
+			return errors.Join(err, tagChangedAssets(ctx, c, changed, FixAlbumDatesTag, opts.DryRun))
 		},
 	)
 }
