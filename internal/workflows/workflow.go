@@ -19,6 +19,7 @@ package workflows
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"time"
 )
@@ -39,6 +40,8 @@ type RunOptions struct {
 	// DryRun, when true, prints the planned steps without calling any Run
 	// function.
 	DryRun bool
+	// Out receives the step log; nil means os.Stdout.
+	Out io.Writer
 }
 
 // RunSteps executes steps in order for one item identified by label.
@@ -50,10 +53,14 @@ type RunOptions struct {
 // particular a destructive step placed last) ever runs after an earlier one
 // failed.
 func RunSteps(ctx context.Context, opts RunOptions, label string, steps []Step) error {
+	out := opts.Out
+	if out == nil {
+		out = os.Stdout
+	}
 	if opts.DryRun {
-		fmt.Printf("[dry-run] %s: would run %d step(s):\n", label, len(steps))
+		_, _ = fmt.Fprintf(out, "[dry-run] %s: would run %d step(s):\n", label, len(steps))
 		for i, s := range steps {
-			fmt.Printf("[dry-run]   %d) %s\n", i+1, s.Name)
+			_, _ = fmt.Fprintf(out, "[dry-run]   %d) %s\n", i+1, s.Name)
 		}
 		return nil
 	}
@@ -62,7 +69,7 @@ func RunSteps(ctx context.Context, opts RunOptions, label string, steps []Step) 
 		if err := s.Run(ctx); err != nil {
 			return fmt.Errorf("%s: step %q failed: %w", label, s.Name, err)
 		}
-		fmt.Printf("%s: %s... ok\n", label, s.Name)
+		_, _ = fmt.Fprintf(out, "%s: %s... ok\n", label, s.Name)
 	}
 	return nil
 }

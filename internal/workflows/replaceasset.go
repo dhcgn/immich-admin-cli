@@ -21,6 +21,9 @@ import (
 type ReplacePair struct {
 	AssetID     openapi_types.UUID
 	NewFilePath string
+	// Upload is passed to UploadAssetFile for the replacement upload (e.g. to
+	// carry over the original's fileCreatedAt). Zero value = file mtime.
+	Upload UploadOptions
 }
 
 // ReplaceAssetOptions controls the replace-asset workflow.
@@ -39,6 +42,8 @@ type ReplaceAssetOptions struct {
 	// not left behind. The original is left untouched (removal is always last
 	// and only runs after every earlier step succeeded).
 	RollbackOnFailure bool
+	// Out receives step logging; nil means os.Stdout.
+	Out io.Writer
 }
 
 // ReplaceAsset uploads pair.NewFilePath as a new asset, verifies the upload,
@@ -50,14 +55,20 @@ type ReplaceAssetOptions struct {
 //  2. Verify the upload (asset exists, checksum matches the local file)
 //  3. Copy metadata from the old asset (albums, favorite, shared links,
 //     sidecar, stack association)
-//  4. Remove the old asset (to trash by default; Force for permanent
+//  4. Copy tags from the old asset (PUT /assets/copy does not cover tags)
+//  5. Remove the old asset (to trash by default; Force for permanent
 //     deletion) — only when !opts.KeepOriginal
 //
-// The destructive step (4) is only ever appended to the step list when it is
-// meant to run, and it is always last, so a failure in any earlier step
-// leaves the original asset untouched.
-func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts ReplaceAssetOptions) error {
+// It returns the new asset's ID (zero in dry-run). The destructive step (5)
+// is only ever appended to the step list when it is meant to run, and it is
+// always last, so a failure in any earlier step leaves the original asset
+// untouched.
+func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts ReplaceAssetOptions) (openapi_types.UUID, error) {
 	label := pair.AssetID.String()
+	out := opts.Out
+	if out == nil {
+		out = os.Stdout
+	}
 
 	var newAssetID openapi_types.UUID
 
@@ -65,7 +76,7 @@ func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts 
 		{
 			Name: fmt.Sprintf("Upload new file %s", pair.NewFilePath),
 			Run: func(ctx context.Context) error {
-				id, err := uploadReplacementAsset(ctx, c, pair.NewFilePath)
+				id, err := UploadAssetFile(ctx, c, pair.NewFilePath, pair.Upload)
 				if err != nil {
 					return err
 				}
@@ -85,6 +96,12 @@ func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts 
 				return copyAssetMetadata(ctx, c, pair.AssetID, newAssetID)
 			},
 		},
+		{
+			Name: "Copy tags from original asset",
+			Run: func(ctx context.Context) error {
+				return copyAssetTags(ctx, c, pair.AssetID, newAssetID)
+			},
+		},
 	}
 
 	if !opts.KeepOriginal {
@@ -96,30 +113,24 @@ func ReplaceAsset(ctx context.Context, c *client.Client, pair ReplacePair, opts 
 		})
 	}
 
-	if err := RunSteps(ctx, RunOptions{DryRun: opts.DryRun}, label, steps); err != nil {
+	if err := RunSteps(ctx, RunOptions{DryRun: opts.DryRun, Out: out}, label, steps); err != nil {
 		// A post-upload step failed: the original is still untouched (removal
 		// is always the last step). Best-effort trash the new upload so a
 		// verified-bad duplicate is not left behind.
 		if opts.RollbackOnFailure && !opts.DryRun && newAssetID != (openapi_types.UUID{}) {
 			if rbErr := removeOriginalAsset(ctx, c, newAssetID, false); rbErr != nil {
-				fmt.Printf("%s: warning: rollback of new asset %s failed: %v\n", label, newAssetID, rbErr)
+				_, _ = fmt.Fprintf(out, "%s: warning: rollback of new asset %s failed: %v\n", label, newAssetID, rbErr)
 			} else {
-				fmt.Printf("%s: rolled back new asset %s (moved to trash)\n", label, newAssetID)
+				_, _ = fmt.Fprintf(out, "%s: rolled back new asset %s (moved to trash)\n", label, newAssetID)
 			}
 		}
-		return err
+		return openapi_types.UUID{}, err
 	}
 
 	if !opts.DryRun {
-		fmt.Printf("Replaced %s with new asset %s (%s)\n", pair.AssetID, newAssetID, filepath.Base(pair.NewFilePath))
+		_, _ = fmt.Fprintf(out, "Replaced %s with new asset %s (%s)\n", pair.AssetID, newAssetID, filepath.Base(pair.NewFilePath))
 	}
-	return nil
-}
-
-// uploadReplacementAsset uploads the local file at path as a new asset
-// via UploadAssetFile (POST /assets). Timestamps default to the file's mtime.
-func uploadReplacementAsset(ctx context.Context, c *client.Client, path string) (openapi_types.UUID, error) {
-	return UploadAssetFile(ctx, c, path, UploadOptions{})
+	return newAssetID, nil
 }
 
 // verifyUploadedAsset confirms the newly uploaded asset exists and its
@@ -155,6 +166,48 @@ func copyAssetMetadata(ctx context.Context, c *client.Client, sourceID, targetID
 	}
 	if err != nil {
 		return fmt.Errorf("copying asset metadata: %w", err)
+	}
+	return nil
+}
+
+// replacementFilePath returns tempDir/<assetID>/<base of originalFileName>.
+// The upload's multipart file name becomes the new asset's originalFileName,
+// so a replacement must keep the original's exact name (a "<id>_repaired.jpg"
+// temp name would rename the photo in Immich).
+func replacementFilePath(tempDir string, assetID openapi_types.UUID, originalFileName string) (string, error) {
+	dir := filepath.Join(tempDir, assetID.String())
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("creating temp dir: %w", err)
+	}
+	return filepath.Join(dir, filepath.Base(originalFileName)), nil
+}
+
+// copyAssetTags re-applies sourceID's tags to targetID (GET /assets/{id} +
+// PUT /tags/assets); PUT /assets/copy does not copy tags.
+func copyAssetTags(ctx context.Context, c *client.Client, sourceID, targetID openapi_types.UUID) error {
+	info, err := c.API.GetAssetInfoWithResponse(ctx, sourceID, nil)
+	if err == nil {
+		err = client.Check(info, http.StatusOK)
+	}
+	if err != nil {
+		return fmt.Errorf("fetching original asset tags: %w", err)
+	}
+	if info.JSON200.Tags == nil || len(*info.JSON200.Tags) == 0 {
+		return nil
+	}
+	tagIDs := make([]openapi_types.UUID, 0, len(*info.JSON200.Tags))
+	for _, t := range *info.JSON200.Tags {
+		tagIDs = append(tagIDs, t.Id)
+	}
+	resp, err := c.API.BulkTagAssetsWithResponse(ctx, immichapi.TagBulkAssetsDto{
+		AssetIds: []openapi_types.UUID{targetID},
+		TagIds:   tagIDs,
+	})
+	if err == nil {
+		err = client.Check(resp, http.StatusOK)
+	}
+	if err != nil {
+		return fmt.Errorf("copying tags: %w", err)
 	}
 	return nil
 }

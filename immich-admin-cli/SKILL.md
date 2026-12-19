@@ -349,6 +349,22 @@ Args: `[ASSET_ID ...]`
 - `--dry-run` (bool): print the planned steps for each asset without changing anything
 - `--yes` (bool): skip the confirmation prompt before removing original assets
 
+### client-workflow reencode-no-thumbnail
+
+Re-encode JPEGs that Immich cannot decode (no thumbhash) with Go's tolerant decoder and re-import them, keeping metadata
+Args: `[ASSET_ID ...]`
+- `--ids-file` (string): read IDs from `FILE`, one UUID (or Immich asset link) per line ('-' for stdin; '#' or '//' starts a comment)
+- `--check-all-assets` (bool): re-encode every IMAGE asset with no thumbhash (cannot be combined with other asset sources)
+- `--album-id` (string): re-encode every IMAGE asset with no thumbhash in this album `UUID`
+- `--album-name` (string): like --album-id, but select the album by exact `NAME`
+- `--quality` (int): JPEG quality of the re-encoded file (1-100) [default: 95]
+- `--keep-original` (bool): re-encode and re-import but keep the original asset instead of removing it
+- `--force` (bool): permanently delete the original asset instead of moving it to trash
+- `--page-size` (int): number of assets per API page when scanning (max 1000) [default: 250]
+- `--json` (bool): print one JSON result per asset (assetId, originalFileName, outcome reencoded|reencodable|skipped|error, newAssetId, reason) to stdout; logs go to stderr
+- `--dry-run` (bool): download and decode to report which assets are re-encodable, without uploading or removing anything
+- `--yes` (bool): skip the confirmation prompt before removing original assets
+
 ### client-workflow fix-album-dates
 
 Check assets in date-named albums against the date implied by the album name, and offer to fix mismatches
@@ -575,6 +591,12 @@ albums separate, or rename instead of merging blindly. Always run
   fixes JPEGs missing the EOI marker, `tiff-tags` patches zero-count TIFF
   IFD entries, `takeout-json` deletes unrecoverable Google Takeout JSON
   sidecars (trash by default). Re-check with `find-no-thumbhash` after.
+  JPEGs that still have no thumbhash although SOI/EOI are fine (Immich log:
+  "Failed to decode DCT block") → `client-workflow reencode-no-thumbnail
+  --ids-file corrupt.txt --dry-run --json` lists `reencodable` vs `skipped`
+  (Go cannot decode either); rerun without `--dry-run` (add `--yes`) to
+  re-encode (lossy, `--quality 95`) and replace them, keeping file name,
+  EXIF, albums and tags.
 - **Search → act**: `search metadata` filters by name, type, favorite,
   album membership, location, camera, dates, OCR (`--all` pages the whole
   library). Useful sets: `--is-not-in-album true` (orphans),
