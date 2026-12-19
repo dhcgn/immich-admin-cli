@@ -40,6 +40,7 @@ func ClientWorkflow() *cli.Command {
 			findNoThumbhashCommand(),
 			findHEICTileDefectCommand(),
 			repairAssetsCommand(),
+			reencodeNoThumbnailCommand(),
 			fixAlbumDatesCommand(),
 			dateFromOCRCommand(),
 			downloadAlbumCommand(),
@@ -371,7 +372,8 @@ func clientWorkflowReplaceAsset(ctx context.Context, cmd *cli.Command) error {
 	return workflows.RunBatch(pairs,
 		func(p workflows.ReplacePair) string { return p.AssetID.String() },
 		func(p workflows.ReplacePair) error {
-			return workflows.ReplaceAsset(ctx, c, p, opts)
+			_, err := workflows.ReplaceAsset(ctx, c, p, opts)
+			return err
 		},
 	)
 }

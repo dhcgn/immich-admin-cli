@@ -92,6 +92,12 @@ albums separate, or rename instead of merging blindly. Always run
   fixes JPEGs missing the EOI marker, `tiff-tags` patches zero-count TIFF
   IFD entries, `takeout-json` deletes unrecoverable Google Takeout JSON
   sidecars (trash by default). Re-check with `find-no-thumbhash` after.
+  JPEGs that still have no thumbhash although SOI/EOI are fine (Immich log:
+  "Failed to decode DCT block") → `client-workflow reencode-no-thumbnail
+  --ids-file corrupt.txt --dry-run --json` lists `reencodable` vs `skipped`
+  (Go cannot decode either); rerun without `--dry-run` (add `--yes`) to
+  re-encode (lossy, `--quality 95`) and replace them, keeping file name,
+  EXIF, albums and tags.
 - **Search → act**: `search metadata` filters by name, type, favorite,
   album membership, location, camera, dates, OCR (`--all` pages the whole
   library). Useful sets: `--is-not-in-album true` (orphans),

@@ -258,7 +258,10 @@ func RepairAsset(ctx context.Context, c *client.Client, assetID openapi_types.UU
 		return OutcomeUnrepairable, nil
 	}
 
-	repairedPath := filepath.Join(opts.TempDir, assetID.String()+"_repaired"+filepath.Ext(info.OriginalFileName))
+	repairedPath, err := replacementFilePath(opts.TempDir, assetID, info.OriginalFileName)
+	if err != nil {
+		return "", err
+	}
 	var strategyName string
 
 	switch {
@@ -318,7 +321,7 @@ func RepairAsset(ctx context.Context, c *client.Client, assetID openapi_types.UU
 
 	fmt.Printf("%s: applying %q repair, re-importing repaired file\n", assetID, strategyName)
 
-	if err := ReplaceAsset(ctx, c, ReplacePair{AssetID: assetID, NewFilePath: repairedPath}, ReplaceAssetOptions{
+	if _, err := ReplaceAsset(ctx, c, ReplacePair{AssetID: assetID, NewFilePath: repairedPath}, ReplaceAssetOptions{
 		DryRun:            opts.DryRun,
 		Force:             opts.Force,
 		KeepOriginal:      opts.KeepOriginal,
