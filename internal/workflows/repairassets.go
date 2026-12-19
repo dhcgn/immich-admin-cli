@@ -326,6 +326,7 @@ func RepairAsset(ctx context.Context, c *client.Client, assetID openapi_types.UU
 		Force:             opts.Force,
 		KeepOriginal:      opts.KeepOriginal,
 		RollbackOnFailure: true,
+		Tag:               RepairAssetsTag,
 	}); err != nil {
 		return "", err
 	}

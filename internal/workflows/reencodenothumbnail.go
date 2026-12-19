@@ -139,6 +139,7 @@ func ReencodeNoThumbnail(ctx context.Context, c *client.Client, assetID openapi_
 		Force:             opts.Force,
 		KeepOriginal:      opts.KeepOriginal,
 		RollbackOnFailure: true,
+		Tag:               ReencodeNoThumbnailTag,
 		Out:               out,
 	})
 	if err != nil {

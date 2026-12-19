@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -175,21 +176,41 @@ func ResolveOrCreateTag(ctx context.Context, c *client.Client, value string) (op
 	return openapi_types.UUID{}, fmt.Errorf("upserting tag %q: server response did not include it", value)
 }
 
-// TagAssets assigns tagID to every asset in assetIDs in a single request
-// (PUT /tags/assets). It is a no-op when assetIDs is empty.
-func TagAssets(ctx context.Context, c *client.Client, assetIDs []openapi_types.UUID, tagID openapi_types.UUID) error {
-	if len(assetIDs) == 0 {
+// tagChangedAssets puts a workflow's marker tag on the assets it changed,
+// creating the tag if needed. Dry-run only prints.
+func tagChangedAssets(ctx context.Context, c *client.Client, changed []openapi_types.UUID, tag string, dryRun bool) error {
+	if len(changed) == 0 {
 		return nil
 	}
-	resp, err := c.API.BulkTagAssetsWithResponse(ctx, immichapi.TagBulkAssetsDto{
-		AssetIds: assetIDs,
-		TagIds:   []openapi_types.UUID{tagID},
-	})
-	if err == nil {
-		err = client.Check(resp, http.StatusOK)
+	if dryRun {
+		fmt.Printf("[dry-run] would tag %d asset(s) with %q\n", len(changed), tag)
+		return nil
 	}
+	tagID, err := ResolveOrCreateTag(ctx, c, tag)
 	if err != nil {
-		return fmt.Errorf("tagging %d asset(s): %w", len(assetIDs), err)
+		return err
+	}
+	if err := TagAssets(ctx, c, changed, tagID); err != nil {
+		return err
+	}
+	fmt.Printf("Tagged %d asset(s) with %q\n", len(changed), tag)
+	return nil
+}
+
+// TagAssets assigns tagID to every asset in assetIDs (PUT /tags/assets), 500
+// per request. It is a no-op when assetIDs is empty.
+func TagAssets(ctx context.Context, c *client.Client, assetIDs []openapi_types.UUID, tagID openapi_types.UUID) error {
+	for chunk := range slices.Chunk(assetIDs, 500) {
+		resp, err := c.API.BulkTagAssetsWithResponse(ctx, immichapi.TagBulkAssetsDto{
+			AssetIds: chunk,
+			TagIds:   []openapi_types.UUID{tagID},
+		})
+		if err == nil {
+			err = client.Check(resp, http.StatusOK)
+		}
+		if err != nil {
+			return fmt.Errorf("tagging %d asset(s): %w", len(chunk), err)
+		}
 	}
 	return nil
 }

@@ -46,6 +46,8 @@ Read [Client Workflow Guide](docs/client-workflows.md) for workflow safety, repa
 
 immich-admin-cli provides command-line and automation support for bulk Immich tasks that are not available in the web interface, including conversion, repair, and deletion of photo assets.
 
+Workflows that change existing assets tag every changed asset with `immich-admin-cli/<workflow>` (e.g. `immich-admin-cli/repair-assets`), so you can find them again in Immich.
+
 The generated agent skill ([immich-admin-cli/SKILL.md](immich-admin-cli/SKILL.md)) describes every command for AI agents. The CLI also supports machine-readable `--json` output, pipeable `--ids-only` IDs, `--dry-run` previews, and non-interactive `--yes` flags. Retrieve the current skill from the binary with `immich-admin return-agent-skill`.
 
 ## Self-Update
